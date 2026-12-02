@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0-beta.20
+Ændret af Claude AI.
+
+## Sikkerhed
+
+- **Controllerens nøgle kommer ikke længere med i diagnosefilen.** "Hent diagnostik" skjuler nu `controller_token` og andre nøgler og adgangskoder samt Pi'ens og føler-modulets adresser. Integrationens indstillinger kommer nu også med i filen, men også her er nøgler og adresser skjult. Har du delt en diagnosefil før, så lav gerne en ny nøgle til Home Assistant på Pi'en.
+
+Styringen af anlægget er uændret.
+
 ## 0.9.0-beta.19
 Ændret af Claude AI.
 
