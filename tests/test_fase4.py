@@ -276,6 +276,34 @@ def test_orphaned_duct_entities_are_removed_after_two_weeks(monkeypatch):
     assert removed == ["sensor.loss"]  # the Køl countdown is empty most of the time and stays
 
 
+def test_entities_that_know_their_source_is_gone_are_removed_after_two_weeks(monkeypatch):
+    monkeypatch.setattr(memory_mod, "Store", FakeStore)
+    removed = []
+    registry = SimpleNamespace(async_remove=removed.append)
+    items = [SimpleNamespace(unique_id="u_room", entity_id="sensor.house"),
+             SimpleNamespace(unique_id="u_gear", entity_id="number.gear")]
+    monkeypatch.setattr(entity_mod.er, "async_get", lambda hass: registry)
+    monkeypatch.setattr(entity_mod.er, "async_entries_for_config_entry", lambda reg, entry_id: items)
+    states = {"sensor.house": SimpleNamespace(attributes={"restored": True}),
+              "number.gear": SimpleNamespace(attributes={"restored": True})}
+    hass = SimpleNamespace(states=SimpleNamespace(get=states.get), is_running=False)
+    memory = memory_mod.RuntimeMemory(hass, "e")
+    memory._loaded = True
+    coordinator = SimpleNamespace(
+        hass=hass, age_memory=memory, controller_state={"a": 1},
+        controller_client=SimpleNamespace(connected=True),
+    )
+    pending = [SimpleNamespace(key="room_temperature", unique_id="u_room", source_gone=True),
+               SimpleNamespace(key="fan_settings_offset", unique_id="u_gear", source_gone=False)]
+    entry = SimpleNamespace(entry_id="e")
+    entity_mod._clean_up_orphans(entry, coordinator, pending)
+    assert removed == []
+    memory._missing_since["u_room"] -= memory_mod.ORPHAN_AFTER_S + 1
+    memory.last_orphan_check = 0
+    entity_mod._clean_up_orphans(entry, coordinator, pending)
+    assert removed == ["sensor.house"]  # four steps may come back: the gear setting stays
+
+
 # ha-int-12
 def test_dew_point_is_sent_for_rooms_and_weather():
     assert dew_point_c(-0.5, 78) == pytest.approx(-3.87, abs=0.05)

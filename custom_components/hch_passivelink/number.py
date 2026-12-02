@@ -10,6 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .controller_entity import ControllerEntity
+from .entity import async_add_entities_when_ready
 
 
 @dataclass(frozen=True)
@@ -107,6 +108,22 @@ class FanSettingNumber(ControllerEntity, NumberEntity):
         return bool(client and client.connected and state.get("fan_step_count") == 4 and isinstance(state.get("fan_settings"), dict))
 
     @property
+    def defer_until_data(self) -> bool:
+        """Only meaningful with four Dantherm steps: created when the Pi runs them."""
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        state = self.coordinator.controller_state
+        return state.get("fan_step_count") == 4 and isinstance(state.get("fan_settings"), dict)
+
+    @property
+    def source_gone(self) -> bool:
+        """Six steps chosen on the Pi: the four-step settings do not apply."""
+        count = self.coordinator.controller_state.get("fan_step_count")
+        return count is not None and count != 4
+
+    @property
     def native_value(self) -> float | None:
         value = (self.coordinator.controller_state.get("fan_settings") or {}).get(self.field)
         return float(value) if isinstance(value, (int, float)) else None
@@ -163,4 +180,4 @@ async def async_setup_entry(
         for kind in ("extract", "supply")
     )
     entities.extend(FanSettingNumber(coordinator, *spec) for spec in FAN_SETTINGS)
-    async_add_entities(entities)
+    async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)

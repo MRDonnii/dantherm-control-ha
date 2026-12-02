@@ -87,6 +87,9 @@ HCP4_KEYS = {
     "fireplace",
     "standby",
 }
+# The HRC2 remote's own room sensor (T5). Without an HRC2 the unit reports no
+# real value, so the sensor is created only once one arrives.
+HRC2_KEYS = {"room_temperature"}
 # Pi values that are reported only in some installations.
 OPTIONAL_CONTROLLER_KEYS = {
     "hcp4_last_foreign_write_age",
@@ -166,7 +169,16 @@ class PassiveLinkEntity(CoordinatorEntity[PassiveLinkCoordinator]):
     @property
     def defer_until_data(self) -> bool:
         """Whether the entity is created only when its first value arrives."""
+        if self.key in HRC2_KEYS:
+            return True
         return self.key in HCP4_KEYS and getattr(self.coordinator, "controller_client", None) is not None
+
+    @property
+    def source_gone(self) -> bool | None:
+        """True when the unit says the value's source is not fitted (None: never an orphan)."""
+        if self.key in HRC2_KEYS:
+            return self.coordinator.data.get("room_sensor_missing") is True
+        return None
 
     @property
     def has_data(self) -> bool:
@@ -228,10 +240,16 @@ def _clean_up_orphans(entry, coordinator, pending: list) -> None:
         item.unique_id: item for item in er.async_entries_for_config_entry(registry, entry.entry_id)
     }
     for entity in list(pending):
-        if getattr(entity, "key", None) not in ORPHAN_CLEANUP_KEYS:
-            continue
+        # An entity may say itself whether its source is gone (e.g. no HRC2, or
+        # six fan steps for the four-step settings); otherwise only the extract
+        # duct values are candidates.
+        gone = getattr(entity, "source_gone", None)
+        if gone is None:
+            if getattr(entity, "key", None) not in ORPHAN_CLEANUP_KEYS:
+                continue
+            gone = source_missing
         unique_id = entity.unique_id
-        if not source_missing:
+        if not gone:
             # Empty values are normal (e.g. a warm summer): only a missing source is an orphan.
             memory.clear_missing(unique_id)
             continue

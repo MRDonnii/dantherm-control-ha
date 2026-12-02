@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "custom_components"))
 
 pytest.importorskip("homeassistant")
 pytest.importorskip("serial")
-from hch_passivelink import binary_sensor, sensor  # noqa: E402
+from hch_passivelink import binary_sensor, number, sensor  # noqa: E402
 from hch_passivelink.entity import HCP4_KEYS, OPTIONAL_CONTROLLER_KEYS  # noqa: E402
 
 PASSIVE_SENSOR_KEYS = {
@@ -107,8 +107,9 @@ def test_without_pi_everything_is_created_at_setup():
     binaries, _ = setup_platform(binary_sensor, coordinator)
     assert PASSIVE_SENSOR_KEYS <= set(keys(sensors))
     assert PASSIVE_BINARY_KEYS <= set(keys(binaries))
-    assert unloaders == []
-    assert not coordinator.listeners
+    # Only the HRC2 room sensor waits; it has no value without an HRC2 remote.
+    assert "room_temperature" not in keys(sensors)
+    assert len(unloaders) == 1 and len(coordinator.listeners) == 1
 
 
 def test_pi_optional_sensors_wait_for_a_reported_value():
@@ -168,3 +169,52 @@ def test_hcp4_key_sets_match_the_declared_descriptions():
     described |= {description.key for description in binary_sensor.DESCRIPTIONS}
     assert HCP4_KEYS <= described
     assert OPTIONAL_CONTROLLER_KEYS <= {spec[0] for spec in sensor.CONTROLLER_SENSOR_SPECS}
+
+
+def test_house_temperature_waits_for_an_hrc2_value():
+    coordinator = Coordinator()
+    batches, _ = setup_platform(sensor, coordinator)
+    assert "room_temperature" not in keys(batches)
+    coordinator.publish(room_temperature=None, room_sensor_missing=True)
+    assert "room_temperature" not in keys(batches)
+    coordinator.publish(room_temperature=21.9, room_sensor_missing=False)
+    assert keys(batches).count("room_temperature") == 1
+
+
+def test_house_temperature_source_is_gone_only_when_the_unit_says_so():
+    coordinator = Coordinator()
+    batches, _ = setup_platform(sensor, coordinator)
+    coordinator.publish(room_temperature=21.9)
+    room = next(e for batch in batches for e in batch if e.key == "room_temperature")
+    assert room.source_gone is False
+    coordinator.publish(room_sensor_missing=True)
+    assert room.source_gone is True
+    outdoor = next(e for batch in batches for e in batch if e.key == "outdoor_temperature")
+    assert outdoor.source_gone is None
+
+
+def fan_setting_keys(batches):
+    return [e.key for batch in batches for e in batch if isinstance(e, number.FanSettingNumber)]
+
+
+def test_four_step_settings_wait_for_four_steps():
+    coordinator = Coordinator()
+    coordinator.controller_state = {"fan_step_count": 6, "fan_settings": {"extract": 70}}
+    batches, _ = setup_platform(number, coordinator)
+    assert fan_setting_keys(batches) == []
+    setting = next(iter(number.FAN_SETTINGS))
+    probe = number.FanSettingNumber(coordinator, *setting)
+    assert probe.source_gone is True
+
+    coordinator.publish_controller(fan_step_count=4)
+    created = fan_setting_keys(batches)
+    assert len(created) == len(number.FAN_SETTINGS) == len(set(created))
+    assert probe.source_gone is False
+    # Other numbers are created at setup as before.
+    assert len(keys(batches)) > len(created)
+
+
+def test_four_step_settings_are_not_orphans_on_an_old_pi():
+    coordinator = Coordinator()
+    probe = number.FanSettingNumber(coordinator, *number.FAN_SETTINGS[0])
+    assert probe.source_gone is False
