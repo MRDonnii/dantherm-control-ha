@@ -22,6 +22,7 @@ except ImportError:
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.util import dt as dt_util
 
 from .controller_entity import (
     AFTERHEAT_VALVE_KEY,
@@ -33,6 +34,7 @@ from .controller_entity import (
 from .coordinator import PassiveLinkCoordinator
 from .entity import PI_KEYS, PREHEATER_KEYS, PassiveLinkEntity, async_add_entities_when_ready
 from .mk2_entities import Mk2AlarmSensor, Mk2OperatingHoursSensor, drop_mk1_only, is_mk2
+from .state_filter import SMOOTHING, DailyTotal, SmoothedValue
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -342,6 +344,9 @@ class AfterheatModelSensor(ControllerEntity, SensorEntity):
         if decimals is not None:
             self._attr_suggested_display_precision = decimals
         self._text = unit is None
+        spec = SMOOTHING.get(self.key)
+        self._smooth = SmoothedValue(spec) if spec is not None else None
+        self._daily = DailyTotal() if state_class == SensorStateClass.TOTAL_INCREASING else None
 
     def _block(self) -> dict | None:
         block = self.coordinator.controller_state.get("afterheat_ha")
@@ -374,7 +379,12 @@ class AfterheatModelSensor(ControllerEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return self.controller_value
+        value = self.controller_value
+        if self._daily is not None:
+            return self._daily.value(value, dt_util.now().date())
+        if self._smooth is not None:
+            return self._smooth.value(self.coordinator.controller_state, value)
+        return value
 
     @property
     def extra_state_attributes(self) -> dict[str, object] | None:
@@ -393,6 +403,8 @@ class PassiveLinkSensor(PassiveLinkEntity, SensorEntity, RestoreEntity):
         super().__init__(coordinator, description.key)
         self.entity_description = description
         self._restored_value = None
+        spec = SMOOTHING.get(description.key)
+        self._smooth = SmoothedValue(spec) if spec is not None else None
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -422,6 +434,8 @@ class PassiveLinkSensor(PassiveLinkEntity, SensorEntity, RestoreEntity):
         value = self.coordinator.data.get(self.key, self._restored_value)
         if self.key in {"afterheat_room_setpoint", "afterheat_extract_setpoint"}:
             return "OFF" if value == "off" else f"{value} °C"
+        if self._smooth is not None:
+            return self._smooth.value(self.coordinator.data, value)
         return value
 
 
@@ -480,6 +494,8 @@ class ControllerStatusSensor(ControllerEntity, SensorEntity):
         self._pending: float | None = None
         self._seen_state: object = None
         self._shown: float | None = None
+        spec = SMOOTHING.get(key)
+        self._smooth = SmoothedValue(spec) if spec is not None else None
 
     @property
     def available(self) -> bool:
@@ -502,6 +518,8 @@ class ControllerStatusSensor(ControllerEntity, SensorEntity):
             # The Pi has no end time while the unit is on; that is zero seconds left.
             state = self.coordinator.controller_state
             return 0 if "standby_active" in state and not state["standby_active"] else None
+        if self._smooth is not None:
+            return self._smooth.value(self.coordinator.controller_state, value)
         if not self._temperature or not isinstance(value, (int, float)):
             return value
         # Each controller poll replaces controller_state with a new dict; filter a
