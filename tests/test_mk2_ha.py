@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).parents[1]))  # custom_components/
 sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parents[1] / "custom_components" / "hch_passivelink"))
 import mk2  # noqa: E402
+from device_lookup import find_entry_device  # noqa: E402
 from mk2_sim import Mk2Simulator  # noqa: E402
 
 DOMAIN = "hch_passivelink"
@@ -141,7 +142,7 @@ async def test_modbus_unit_is_named_after_its_model(hass, sim):
     await _until(hass, lambda: hass.states.get(_entity(hass, "sensor", "filter_days_remaining")) is not None)
     assert entry.title == "Dantherm Control (RCV320 P2)"
     devices = dr.async_get(hass)
-    main = devices.async_get_device(identifiers={(DOMAIN, "hch5_mk1_hac1")})
+    main = find_entry_device(devices, (DOMAIN, "hch5_mk1_hac1"), entry.entry_id)
     assert main.name == "Dantherm RCV320 P2" and main.model == "RCV320 P2"
     models = {
         device.model for device in dr.async_entries_for_config_entry(devices, entry.entry_id)
@@ -169,6 +170,6 @@ async def test_existing_device_keeps_its_name(hass, sim):
     )
     assert await hass.config_entries.async_setup(entry.entry_id)
     await _until(hass, lambda: hass.states.get(_entity(hass, "sensor", "filter_days_remaining")) is not None)
-    main = devices.async_get_device(identifiers={(DOMAIN, "hch5_mk1_hac1")})
+    main = find_entry_device(devices, (DOMAIN, "hch5_mk1_hac1"), entry.entry_id)
     assert main.name == "Dantherm HCH5 Control" and main.model == "RCV320 P2"
     assert _entity(hass, "sensor", "outdoor_temperature").startswith("sensor.dantherm_hch5_control_")

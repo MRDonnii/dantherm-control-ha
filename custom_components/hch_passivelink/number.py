@@ -44,6 +44,7 @@ SPECS = (
     NumberSpec("ha_timeout_seconds", "Home Assistant timeout", 60, 3600, 30, UnitOfTime.SECONDS, "mdi:lan-disconnect"),
     NumberSpec("balance_extract_excess_percent", "Luftbalance udsugning over indblæsning", 0, 20, 0.5, PERCENTAGE, "mdi:scale-unbalanced"),
     NumberSpec("balance_duct_ratio", "Luftbalance fast kanalforhold", 0.7, 1.5, 0.01, None, "mdi:pipe"),
+    NumberSpec("dry_release_step_ppm", "Tør luft CO₂ pr. trin", 50, 500, 10, "ppm", "mdi:stairs-up"),
 )
 
 

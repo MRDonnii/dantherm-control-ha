@@ -10,8 +10,8 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "custom_components"))
 pytest.importorskip("homeassistant")
 pytest.importorskip("serial")
 from hch_passivelink.number import SPECS, ControllerNumber  # noqa: E402
-from hch_passivelink.sensor import BalanceStatusSensor  # noqa: E402
-from hch_passivelink.switch import BalanceSwitch  # noqa: E402
+from hch_passivelink.sensor import BalanceStatusSensor, CONTROLLER_SENSOR_SPECS  # noqa: E402
+from hch_passivelink.switch import BalanceSwitch, DryReleaseStepsSwitch  # noqa: E402
 
 STATE = {
     "balance_enabled": True,
@@ -67,3 +67,33 @@ def test_balance_sensors():
     assert live.extra_state_attributes["udsugning_over_indblaesning_nu_pct"] == 4.6
     coordinator.controller_state = {}
     assert not ratio.available
+
+
+def test_dry_release_switch_and_filter_recovery_sensor_specs():
+    coordinator = Coordinator()
+    coordinator.controller_state.update({
+        "dry_release_steps_enabled": True,
+        "dry_release_active": True,
+        "dry_release_cap_level": 4,
+        "dry_release_step_ppm": 200,
+    })
+    sw = DryReleaseStepsSwitch(coordinator)
+    assert sw.is_on is True
+    assert sw.extra_state_attributes["trin_loft_nu"] == 4
+    asyncio.run(sw.async_turn_off())
+    assert coordinator.sent == [{"dry_release_steps_enabled": False}]
+
+    step_spec = next(spec for spec in SPECS if spec.key == "dry_release_step_ppm")
+    num_ent = ControllerNumber(coordinator, step_spec)
+    assert num_ent.native_value == 200.0
+
+    sensor_keys = {item[0] for item in CONTROLLER_SENSOR_SPECS}
+    for expected in (
+        "filter_saturation_percent",
+        "filter_rpm_change_percent",
+        "filter_trend_status",
+        "recovery_median_7d",
+        "recovery_median_30d",
+        "recovery_trend_status",
+    ):
+        assert expected in sensor_keys

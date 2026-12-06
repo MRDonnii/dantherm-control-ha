@@ -151,6 +151,34 @@ class BalanceSwitch(ControllerEntity, SwitchEntity):
         await self.async_command({"balance_enabled": False})
 
 
+class DryReleaseStepsSwitch(ControllerEntity, SwitchEntity):
+    """Gradual step-by-step release of dry-air protection when CO2 rises."""
+
+    _attr_icon = "mdi:stairs-up"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "dry_release_steps_enabled", "Tør luft slip i trin")
+
+    @property
+    def is_on(self) -> bool:
+        return self.controller_value is True
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        state = self.coordinator.controller_state
+        return {
+            "aktiv_nu": state.get("dry_release_active"),
+            "trin_loft_nu": state.get("dry_release_cap_level"),
+            "co2_pr_trin_ppm": state.get("dry_release_step_ppm"),
+        }
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.async_command({"dry_release_steps_enabled": True})
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self.async_command({"dry_release_steps_enabled": False})
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -160,4 +188,4 @@ async def async_setup_entry(
     if coordinator.controller_client is not None:
         # The fireplace switch is retired: the Pejsetid select (Fra/15/30 min) is
         # the canonical control, so only the cooling switch is set up here.
-        async_add_entities([CoolingSwitch(coordinator), VacationSwitch(coordinator), FireplaceSignalSwitch(coordinator), BalanceSwitch(coordinator)])
+        async_add_entities([CoolingSwitch(coordinator), VacationSwitch(coordinator), FireplaceSignalSwitch(coordinator), BalanceSwitch(coordinator), DryReleaseStepsSwitch(coordinator)])

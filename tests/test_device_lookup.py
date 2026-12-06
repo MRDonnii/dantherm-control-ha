@@ -175,7 +175,8 @@ def test_with_the_real_device_registry(tmp_path):
             other = _setup_devices(registry, "entry2", "Dantherm RCV320 P2")
             if native:
                 # HA 2026.8+: entry2 gets a device of its own, and a reload reuses it.
-                assert "entry2" in registry.async_get(other[0]).config_entries
+                dev2 = registry.async_get(other[0])
+                assert (dev2.config_entry_id == "entry2" if hasattr(dev2, "config_entry_id") else "entry2" in dev2.config_entries)
                 assert find_entry_device(registry, MAIN, "entry1").id == first[0]
                 count = len(registry.devices)
                 assert _setup_devices(registry, "entry2", "Dantherm RCV320 P2") == other

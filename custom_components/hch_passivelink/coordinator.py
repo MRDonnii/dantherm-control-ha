@@ -205,12 +205,19 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
                 data["heat_recovery_status"] = "acceptable"
             else:
                 data["heat_recovery_status"] = "low"
-            if self._efficiency_reference is None:
+            pi_ref = self.controller_state.get("recovery_median_30d")
+            pi_drop = self.controller_state.get("recovery_trend_drop_pct")
+            pi_trend = self.controller_state.get("recovery_trend_status")
+            if isinstance(pi_ref, (int, float)):
+                self._efficiency_reference = float(pi_ref)
+            elif self._efficiency_reference is None:
                 self._efficiency_reference = float(efficiency)
             data["heat_recovery_reference"] = round(self._efficiency_reference, 1)
-            drop = self._efficiency_reference - efficiency
+            drop = float(pi_drop) if isinstance(pi_drop, (int, float)) else (self._efficiency_reference - efficiency)
             data["heat_recovery_drop"] = round(max(0.0, drop), 1)
-            if drop >= EFFICIENCY_DROP_DEGRADED:
+            if pi_trend in ("normal", "watch", "degraded"):
+                data["heat_recovery_trend"] = pi_trend
+            elif drop >= EFFICIENCY_DROP_DEGRADED:
                 data["heat_recovery_trend"] = "degraded"
             elif drop >= EFFICIENCY_DROP_WARNING:
                 data["heat_recovery_trend"] = "watch"

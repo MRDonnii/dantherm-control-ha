@@ -47,6 +47,8 @@ SMOOTHING: dict[str, Smoothing] = {
     "extract_duct_loss_percent": Smoothing(0.5, 5, 1),
     "filter_power_ratio": Smoothing(0.005, 0.05, 3),
     "filter_power_change_percent": Smoothing(0.5, 5, 1),
+    "filter_rpm_change_percent": Smoothing(0.3, 3, 1),
+    "filter_saturation_percent": Smoothing(2.0, 15, 1),
     # The afterheat model's correction and heat per level
     "afterheat_ha_offset": Smoothing(0.05, 0.5, 2, 30.0),
     "afterheat_ha_step_k": Smoothing(0.05, 0.5, 2),

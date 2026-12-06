@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0-beta.21
+Ændret af Antigravity.
+
+## Nyt
+
+- **Tør luft: slip i trin fra Home Assistant.** Ny switch "Tør luft slip i trin" (med aktuelt trinloft som attribut) og talindstilling "Tør luft CO₂ pr. trin" til den trinvise frigivelse på Pi'en (Dantherm Control 1.13.0-beta.30+).
+- **Filter- og varmegenvindings-tendensvagt.** Nye sensorer fra Pi'en for filterets mætningsgrad ud fra belastning (%), omdrejningsændring mod rene filtre, filterets belastningstilstand samt 7-dages og 30-dages median og tendens for varmegenvindingen. Integrationens egen varmegenvindings-reference og tendens bruger nu Pi'ens vedvarende 30-dages reference, så den bevares efter HA-genstart.
+
 ## 0.9.0-beta.20
 Ændret af Claude AI.
 
