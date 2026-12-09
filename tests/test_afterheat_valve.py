@@ -66,6 +66,13 @@ def test_valve_percent_is_level_times_ten(state, expected):
     assert afterheat_valve_percent(state) == expected
 
 
+@pytest.mark.parametrize("raw,expected", [(14.6, 14.6), (14.66, 14.7), (14.64, 14.6), (-3.2, 0.0), (130.0, 100.0), (40, 40)])
+def test_valve_percent_is_float_with_one_decimal(raw, expected):
+    result = afterheat_valve_percent({KEY: raw})
+    assert result == expected
+    assert isinstance(result, float)
+
+
 def test_register_209_on_off_flag_is_not_the_opening():
     # afterheat_active (register 209) is 16 at any level >= 1; it must not become 100 %.
     assert afterheat_valve_percent({"afterheat_active": True, "actual_afterheat_level": 2}) == 20

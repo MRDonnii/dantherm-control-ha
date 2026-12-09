@@ -105,8 +105,8 @@ def has_afterheat_valve(state: dict) -> bool:
     return AFTERHEAT_VALVE_KEY in state or any(key in state for key in AFTERHEAT_LEVEL_KEYS)
 
 
-def afterheat_valve_percent(state: dict) -> int | None:
-    """The afterheat valve opening in % (0..100): the HAC1 level times 10, one level per volt.
+def afterheat_valve_percent(state: dict) -> float | None:
+    """The afterheat valve opening in % (0..100, one decimal): the HAC1 level times 10, one level per volt.
 
     The gateway sends it itself (and None while register 101 is stale); an older
     gateway only sends the level, so it is derived from that. Register 209 is just
@@ -114,11 +114,11 @@ def afterheat_valve_percent(state: dict) -> int | None:
     """
     if AFTERHEAT_VALVE_KEY in state:
         value = _finite(state.get(AFTERHEAT_VALVE_KEY))
-        return None if value is None else int(round(min(100.0, max(0.0, value))))
+        return None if value is None else round(min(100.0, max(0.0, value)), 1)
     for key in AFTERHEAT_LEVEL_KEYS:
         level = _finite(state.get(key))
         if level is not None:
-            return int(round(min(10.0, max(0.0, level)) * 10))
+            return round(min(10.0, max(0.0, level)) * 10, 1)
     return None
 
 

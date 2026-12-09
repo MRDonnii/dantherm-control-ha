@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0-beta.22
+Ændret af Claude AI.
+
+## Ændret
+
+- **Eftervarme ventil vises med én decimal.** Ventilåbningen (sensor og klimaattributten `valve_percent`) er nu et tal med én decimal (fx 14,6 %), så man kan se præcis, hvor meget Pi'en åbner ventilen. I HAC1-tilstand er den stadig hele tiende dele (0, 10 ... 100).
+
 ## 0.9.0-beta.21
 Ændret af Antigravity.
 

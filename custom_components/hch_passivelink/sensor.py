@@ -496,6 +496,8 @@ class ControllerStatusSensor(ControllerEntity, SensorEntity):
             self._attr_state_class = SensorStateClass.MEASUREMENT
             if MEASUREMENT_UNITS[unit] is not None:
                 self._attr_device_class = MEASUREMENT_UNITS[unit]
+        if key == AFTERHEAT_VALVE_KEY:
+            self._attr_suggested_display_precision = 1
         self._accepted: float | None = None
         self._pending: float | None = None
         self._seen_state: object = None
