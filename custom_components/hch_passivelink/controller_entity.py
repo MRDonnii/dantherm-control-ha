@@ -122,6 +122,99 @@ def afterheat_valve_percent(state: dict) -> float | None:
     return None
 
 
+# HCH5 Control 1.14.0+: who drives the afterheat valve. "shelly" and "starting" mean the
+# Shelly 0-10 V dimmer drives it (or is taking over) through the relay; every other state
+# (hac1, cooldown, latched, ...) means HAC1 drives the valve itself.
+AFTERHEAT_VALVE_STATE_KEY = "afterheat_valve_state"
+VALVE_CONTROLLERS = ("shelly", "starting", "hac1")
+VALVE_INFO_KEYS = frozenset({
+    "valve_controller", "valve_state", "valve_effective_percent", "valve_equivalent_percent",
+    "valve_pulse_active", "valve_pulse_duty", "valve_pulse_low_percent", "valve_pulse_high_percent",
+    "valve_pulse_period_s", "valve_reason",
+    # A Shelly is set up, so HAC1 driving means it took over after a fault (shown as a warning).
+    "valve_shelly_configured", "valve_takeover", "valve_handback_reason", "valve_retry_seconds",
+    "valve_relay_ok", "valve_shelly_online",
+})
+PULSE_PERIOD_DEFAULT_S = 120
+
+
+def _percent(value: object) -> float | None:
+    value = _finite(value)
+    return None if value is None else round(min(100.0, max(0.0, value)), 1)
+
+
+def afterheat_valve_controller(state: dict) -> str | None:
+    """"shelly", "starting" or "hac1"; None on a gateway without the Shelly valve control."""
+    valve_state = state.get(AFTERHEAT_VALVE_STATE_KEY)
+    if not isinstance(valve_state, str):
+        return None
+    if state.get("afterheat_actuator") == "hac1":
+        # The Shelly is switched off in the settings; a left-over state is stale.
+        return "hac1"
+    return valve_state if valve_state in ("shelly", "starting") else "hac1"
+
+
+def afterheat_shelly_configured(state: dict) -> bool:
+    """True when the gateway is set up to let the Shelly drive the valve.
+
+    The gateway turns `afterheat_actuator` back to "hac1" when no Shelly address
+    is set, so "shelly" means configured; "hac1" means switched off by the user.
+    """
+    actuator = state.get("afterheat_actuator")
+    if actuator in ("shelly", "hac1"):
+        return actuator == "shelly"
+    host = state.get("afterheat_shelly_host")
+    return isinstance(host, str) and host.strip() != ""
+
+
+def _text(value: object) -> str | None:
+    return value.strip() if isinstance(value, str) and value.strip() else None
+
+
+def _bool(value: object) -> bool | None:
+    return value if isinstance(value, bool) else None
+
+
+def afterheat_valve_info(state: dict) -> dict | None:
+    """Who drives the valve and the opening it works as, for the HCH5 card.
+
+    While the Shelly pulses (e.g. 11 % and 16 % in turns) the raw opening jumps;
+    `valve_effective_percent` is then the equivalent steady opening. None on an
+    older gateway, so no new attributes appear there.
+    """
+    controller = afterheat_valve_controller(state)
+    if controller is None:
+        return None
+    pulse = controller == "shelly" and state.get("afterheat_valve_pulse_active") is True
+    equivalent = _percent(state.get("afterheat_valve_equivalent_percent"))
+    duty = _finite(state.get("afterheat_valve_pulse_duty"))
+    # The gateway sends the duty in percent (0..100, 0.1 steps); 0.5 means 0.5 %, not half.
+    duty = None if duty is None else min(100.0, max(0.0, duty))
+    period = _finite(state.get("afterheat_valve_pulse_period_s"))
+    actual = afterheat_valve_percent(state)
+    configured = afterheat_shelly_configured(state)
+    retry = _finite(state.get("afterheat_valve_retry_seconds"))
+    return {
+        "valve_controller": controller,
+        "valve_state": state.get(AFTERHEAT_VALVE_STATE_KEY),
+        "valve_effective_percent": equivalent if pulse and equivalent is not None else actual,
+        "valve_equivalent_percent": equivalent,
+        "valve_pulse_active": pulse,
+        "valve_pulse_duty": round(duty) if pulse and duty is not None else None,
+        "valve_pulse_low_percent": _percent(state.get("afterheat_valve_pulse_low_percent")) if pulse else None,
+        "valve_pulse_high_percent": _percent(state.get("afterheat_valve_pulse_high_percent")) if pulse else None,
+        "valve_pulse_period_s": (int(period) if period and period > 0 else PULSE_PERIOD_DEFAULT_S) if pulse else None,
+        "valve_reason": state.get("afterheat_valve_reason") if controller != "hac1" or configured else None,
+        "valve_shelly_configured": configured,
+        # HAC1 drives although a Shelly is set up: the Shelly gave the valve back (fault, cooldown, latched).
+        "valve_takeover": configured and controller == "hac1",
+        "valve_handback_reason": _text(state.get("afterheat_valve_handback_reason")) if configured else None,
+        "valve_retry_seconds": (int(retry) if retry is not None and retry > 0 else None) if configured else None,
+        "valve_relay_ok": _bool(state.get("afterheat_valve_relay_ok")) if configured else None,
+        "valve_shelly_online": _bool(state.get("afterheat_shelly_online")) if configured else None,
+    }
+
+
 class AfterheatControlEntity(ControllerEntity):
     """Afterheat level regulation (Pi or HAC1); created once the Pi reports it.
 

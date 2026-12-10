@@ -27,7 +27,10 @@ from homeassistant.util import dt as dt_util
 from .controller_entity import (
     AFTERHEAT_VALVE_KEY,
     AfterheatControlEntity,
+    VALVE_CONTROLLERS,
     ControllerEntity,
+    afterheat_valve_controller,
+    afterheat_valve_info,
     afterheat_valve_percent,
     has_afterheat_valve,
 )
@@ -486,6 +489,10 @@ SPIKE_LIMIT_C = 1.0
 
 
 class ControllerStatusSensor(ControllerEntity, SensorEntity):
+    # Only the valve sensor has attributes: who drives it and the opening it works as while
+    # the Shelly pulses. They change on every poll then; the raw opening is the recorded state.
+    _unrecorded_attributes = frozenset({"controller", "effective_percent", "pulse_active"})
+
     def __init__(self, coordinator, key: str, name: str, unit, icon: str) -> None:
         super().__init__(coordinator, key, name)
         self._attr_native_unit_of_measurement = unit
@@ -520,6 +527,19 @@ class ControllerStatusSensor(ControllerEntity, SensorEntity):
         return super().controller_value
 
     @property
+    def extra_state_attributes(self) -> dict[str, object] | None:
+        if self.key != AFTERHEAT_VALVE_KEY:
+            return None
+        info = afterheat_valve_info(self.coordinator.controller_state)
+        if info is None:
+            return None
+        return {
+            "controller": info["valve_controller"],
+            "effective_percent": info["valve_effective_percent"],
+            "pulse_active": info["valve_pulse_active"],
+        }
+
+    @property
     def native_value(self):
         value = self.controller_value
         if value is None and self.key == "standby_remaining_seconds":
@@ -550,6 +570,31 @@ class ControllerStatusSensor(ControllerEntity, SensorEntity):
         return round(self._accepted, 1)
 
 
+class AfterheatValveControlSensor(ControllerEntity, SensorEntity):
+    """Who drives the afterheat valve: the Shelly, the Shelly taking over, or HAC1 itself.
+
+    Cooldown and latched (and any other gateway state) mean HAC1 drives; the raw
+    gateway state is kept as an attribute. Created only once the gateway reports it.
+    """
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(VALVE_CONTROLLERS)
+    _attr_icon = "mdi:valve"
+    _attr_translation_key = "afterheat_valve_controller"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "afterheat_valve_state", "Eftervarme ventilstyring")
+
+    @property
+    def native_value(self):
+        return afterheat_valve_controller(self.coordinator.controller_state)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        state = self.coordinator.controller_state
+        return {"valve_state": state.get("afterheat_valve_state"), "valve_reason": state.get("afterheat_valve_reason")}
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
     entities = [
@@ -578,5 +623,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             AfterheatLevelSensor(coordinator, *spec) for spec in AFTERHEAT_LEVEL_SENSOR_SPECS
         )
         entities.append(AfterheatControlSensor(coordinator))
+        entities.append(AfterheatValveControlSensor(coordinator))
         entities.extend(AfterheatModelSensor(coordinator, *spec) for spec in AFTERHEAT_MODEL_SPECS)
     async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)

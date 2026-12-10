@@ -103,6 +103,8 @@ OPTIONAL_CONTROLLER_KEYS = {
     "extract_duct_loss_percent",
     # HCH5 Control 1.5.0+: Køl.
     "cool_boost_remaining_seconds",
+    # HCH5 Control 1.14.0+: the Shelly drives the afterheat valve.
+    "afterheat_valve_state",
 }
 
 

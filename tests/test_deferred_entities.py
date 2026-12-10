@@ -131,7 +131,8 @@ def test_pi_optional_sensors_wait_for_a_reported_value():
     # Filter values from HCH5 Control 1.4.3 arrive later on older Pis.
     coordinator.publish_controller(filter_power_change_percent=-1.5, filter_hours_since_change=2,
                                    extract_rooms_temperature=23.0, extract_duct_loss_k=3.0,
-                                   extract_duct_loss_percent=23.1, cool_boost_remaining_seconds=0)
+                                   extract_duct_loss_percent=23.1, cool_boost_remaining_seconds=0,
+                                   afterheat_valve_state="hac1")
     created = keys(batches)
     assert OPTIONAL_CONTROLLER_KEYS <= set(created)
     assert len(created) == len(set(created))
@@ -168,7 +169,8 @@ def test_hcp4_key_sets_match_the_declared_descriptions():
     described = {description.key for description in sensor.DESCRIPTIONS}
     described |= {description.key for description in binary_sensor.DESCRIPTIONS}
     assert HCP4_KEYS <= described
-    assert OPTIONAL_CONTROLLER_KEYS <= {spec[0] for spec in sensor.CONTROLLER_SENSOR_SPECS}
+    # The valve control sensor is its own enum entity, not a plain status sensor.
+    assert OPTIONAL_CONTROLLER_KEYS <= {spec[0] for spec in sensor.CONTROLLER_SENSOR_SPECS} | {"afterheat_valve_state"}
 
 
 def test_house_temperature_waits_for_an_hrc2_value():

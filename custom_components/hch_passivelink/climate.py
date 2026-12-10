@@ -28,7 +28,13 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
 from .entity import parent_link, sub_model
-from .controller_entity import ControllerEntity, afterheat_valve_percent, has_afterheat_control
+from .controller_entity import (
+    VALVE_INFO_KEYS,
+    ControllerEntity,
+    afterheat_valve_info,
+    afterheat_valve_percent,
+    has_afterheat_control,
+)
 
 # HA 2026.11 renamed the climate temperature API to native_*; the old names
 # warn and stop working in 2027.11. Older HA (>= 2025.8) only knows the old ones.
@@ -56,6 +62,8 @@ class AfterheatClimate(ControllerEntity, ClimateEntity):
     _unrecorded_attributes = frozenset({
         "hac1_level", "level_wanted", "level_target", "level_max",
         "control_active", "control_reason", "control_target", "hac1_setpoint", "valve_percent",
+        # Who drives the valve and the opening it works as (change every poll while pulsing).
+        *VALVE_INFO_KEYS,
     })
 
     def __init__(self, coordinator) -> None:
@@ -120,6 +128,9 @@ class AfterheatClimate(ControllerEntity, ClimateEntity):
                 "hac1_setpoint": state.get("afterheat_hac1_setpoint"),
                 "valve_percent": afterheat_valve_percent(state),
             })
+        info = afterheat_valve_info(state)
+        if info:
+            attributes.update(info)
         return attributes or None
 
     def _current_temperature(self) -> float | None:

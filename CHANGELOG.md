@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0-beta.23
+Ændret af Claude AI.
+
+## Nyt
+
+- **Hvem styrer eftervarmens ventil.** Ny sensor "Eftervarme ventilstyring" viser, om Shelly'en styrer ventilen ("Shelly styrer"), er ved at tage over ("Shelly tager over"), eller om HAC1 styrer den selv ("HAC1 styrer"). Sensoren kommer kun, når Pi'en melder det (Dantherm Control 1.14.0+).
+- **Korte varmestød vises forståeligt.** Når Shelly'en skifter mellem to åbninger (fx 11 % og 16 %), virker ventilen som en jævn, mindre åbning (fx 12,1 %). Den værdi, og om der gives varmestød, sendes nu med til HCH5-kortet som attributter på termostaten og ventilsensoren. Ventilsensorens egen værdi er stadig den rigtige åbning, så historikken er uændret.
+- **Kortet kan se, når HAC1 har overtaget.** Shelly'en er den normale styring. Termostaten fortæller nu også, om der er sat en Shelly op, om HAC1 har overtaget efter en fejl, hvorfor, hvornår Shelly'en prøver igen, og om relæet og Shelly'en svarer. Så kan HCH5-kortet vise en tydelig advarsel, når HAC1 har taget over.
+
+Med en ældre Pi ser alt ud som før.
+
 ## 0.9.0-beta.22
 Ændret af Claude AI.
 

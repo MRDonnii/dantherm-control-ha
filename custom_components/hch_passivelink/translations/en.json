@@ -75,6 +75,7 @@
       "afterheat_level": {"name": "Afterheat level"},
       "afterheat_level_wanted": {"name": "Afterheat wanted level"},
       "afterheat_target": {"name": "Afterheat target"},
+      "afterheat_valve_controller": {"name": "Afterheat valve control", "state": {"shelly": "Shelly controls", "starting": "Shelly taking over", "hac1": "HAC1 controls"}},
       "afterheat_control_reason": {"name": "Afterheat control"}
     },
     "binary_sensor": {

@@ -75,6 +75,7 @@
       "afterheat_level": {"name": "Eftervarme trin"},
       "afterheat_level_wanted": {"name": "Eftervarme mål-trin"},
       "afterheat_target": {"name": "Eftervarme mål"},
+      "afterheat_valve_controller": {"name": "Eftervarme ventilstyring", "state": {"shelly": "Shelly styrer", "starting": "Shelly tager over", "hac1": "HAC1 styrer"}},
       "afterheat_control_reason": {"name": "Eftervarme styring"}
     },
     "binary_sensor": {
