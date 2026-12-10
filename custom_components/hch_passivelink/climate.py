@@ -135,8 +135,12 @@ class AfterheatClimate(ControllerEntity, ClimateEntity):
 
     def _current_temperature(self) -> float | None:
         state = self.coordinator.controller_state
-        value = state.get("actual_supply_air_temperature")
-        if not isinstance(value, (int, float)):
+        client = getattr(self.coordinator, "controller_client", None)
+        # A Pi that stopped answering leaves an old value behind: then the bus value
+        # (itself the Pi's own after-coil sensor while the Pi shows it, see the coordinator).
+        fresh = client is None or getattr(client, "is_fresh", True)
+        value = state.get("actual_supply_air_temperature") if fresh else None
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
             value = self.coordinator.data.get("heating_coil_after_temperature")
         return float(value) if isinstance(value, (int, float)) else None
 

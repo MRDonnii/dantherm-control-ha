@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 from datetime import timedelta
 
@@ -205,6 +206,34 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
         if isinstance(offset, (int, float)) and not isinstance(offset, bool) and -1000 <= offset <= 1000:
             return int(offset)
         return 0
+
+    def t3_offset(self) -> float:
+        """The Pi's T3 correction, so HA shows the same corrected T3 as the WebUI."""
+        offset = self.controller_state.get("duct_t3_offset_k")
+        if isinstance(offset, (int, float)) and not isinstance(offset, bool) \
+                and math.isfinite(offset) and -3.0 <= offset <= 3.0:
+            return float(offset)
+        return 0.0
+
+    def supply_air_override(self) -> float | None:
+        """The Pi's own after-coil sensor while the Pi shows it and answers (else the bus value is used).
+
+        Only when the Pi's /state says the shown supply air comes from the 1-Wire
+        sensor (actual_supply_air_temperature_source "onewire_after_coil"); when the
+        Pi falls back to HAC1 or stops answering, HA uses the bus value as before.
+        """
+        client = self.controller_client
+        if client is None or not getattr(client, "is_fresh", False):
+            return None
+        state = self.controller_state
+        source = state.get("actual_supply_air_temperature_source")
+        if not isinstance(source, str) or not source.startswith("onewire"):
+            return None
+        value = state.get("actual_supply_air_temperature")
+        if isinstance(value, (int, float)) and not isinstance(value, bool) \
+                and math.isfinite(value) and -20.0 <= value <= 60.0:
+            return float(value)
+        return None
 
     @callback
     def async_handle_controller_update(self, state: dict[str, object]) -> None:

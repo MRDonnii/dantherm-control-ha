@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0-beta.25
+Ændret af Claude AI.
+
+- **Indblæsningen vises fra den egne føler efter eftervarmefladen.** Når Dantherm Control (1.14.0-beta.18+) bruger sin egen 1-wire-føler efter fladen, viser "Indblæsningstemperatur", "Luft efter varmeflade" og termostatens nuværende temperatur nu den føler i stedet for HAC1's, som laver korte forkerte dyk. Det gælder også forskellen mellem indblæsning og udsugning og advarslen om for kold indblæsning.
+- **HAC1 er reserve.** Falder Pi'en selv tilbage til HAC1's føler, eller svarer Pi'en ikke, bruges værdien fra anlægget som før.
+- **T3 udsugning rettes som på Pi'en.** Den korrektion, der er sat i Dantherm Control (fx +0,35 °C), lægges nu også til T3 i Home Assistant, før genvinding og forskelle regnes ud.
+
 ## 0.9.0-beta.24
 - Eftervarme-termostaten kan stilles i trin på 0,5 °C (Shelly-ventilen styrer efter halve grader).
 

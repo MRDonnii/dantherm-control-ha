@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import math
 import time
 from typing import Any
 from datetime import datetime, timedelta, timezone
@@ -22,6 +23,11 @@ from .filter import filter_values
 from .parser import TEMPERATURE_KEYS
 
 SAMPLE_KEYS = (*TEMPERATURE_KEYS, "temperature_sample_monotonic", "temperature_source")
+# Temperatures HA corrects or replaces after the bus: the stored value is the shown
+# one, "<key>_raw" the bus value (the correction is always applied to the raw value).
+RAW_KEPT_KEYS = ("extract_temperature", "supply_temperature", "heating_coil_after_temperature")
+# The air after the afterheat coil: the Pi's own 1-Wire sensor replaces both bus values.
+SUPPLY_AIR_KEYS = ("supply_temperature", "heating_coil_after_temperature")
 
 AUXILIARY_KEYS = {
     "preheater_flow_temperature",
@@ -144,6 +150,7 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
             if sample is None or sample.get("temperature_sample_monotonic") != self._temperature_sample:
                 return
         merged = dict(self.data)
+        self._restore_raw_temperatures(merged)
         merged.update(sample)
         merged.update(values)
         if "preheater_flow_temperature" in values:
@@ -167,6 +174,8 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
                 preheater_water_delta=None,
                 preheater_activity=None,
             )
+        self._apply_t3_calibration(merged)
+        self._apply_supply_air_override(merged)
         self._update_derived_temperatures(merged)
         self.async_set_updated_data(merged)
     def _update_derived_temperatures(self, data: dict[str, object]) -> None:
@@ -244,6 +253,44 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
     def co2_offset(self) -> int:
         """CO2 calibration offset in ppm; the controller coordinator supplies it."""
         return 0
+
+    def t3_offset(self) -> float:
+        """T3 (extract air) correction in K; the controller coordinator supplies it."""
+        return 0.0
+
+    def supply_air_override(self) -> float | None:
+        """The air after the afterheat coil from the Pi (own 1-Wire sensor); None: use the bus."""
+        return None
+
+    @staticmethod
+    def _restore_raw_temperatures(data: dict[str, object]) -> None:
+        # Values copied from self.data are already corrected or replaced; start
+        # from the bus reading so nothing is applied twice.
+        for key in RAW_KEPT_KEYS:
+            if f"{key}_raw" in data:
+                data[key] = data[f"{key}_raw"]
+
+    def _apply_supply_air_override(self, data: dict[str, object]) -> None:
+        # The Pi's own 1-Wire sensor after the afterheat coil is the supply air
+        # (HAC1's T2AH glitches). While the Pi shows it and answers, it replaces
+        # the bus values; otherwise the bus values stay. The bus values are kept as *_raw.
+        override = self.supply_air_override()
+        for key in SUPPLY_AIR_KEYS:
+            data[f"{key}_raw"] = data.get(key)
+            if override is not None:
+                data[key] = round(float(override), 2)
+        data["supply_air_source"] = "pi_onewire" if override is not None else "bus"
+
+    def _apply_t3_calibration(self, data: dict[str, object]) -> None:
+        # HAC1's T3 reads too low. The RS485 stream only carries the unit's own
+        # value, so add the correction set in HCH5 Control (duct_t3_offset_k),
+        # as the Pi does, before the efficiency, delta and alarm figures.
+        # The value passed in must be the raw one; it is kept as *_raw.
+        value = data.get("extract_temperature")
+        data["extract_temperature_raw"] = value
+        offset = self.t3_offset()
+        if offset and isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            data["extract_temperature"] = round(float(value) + offset, 2)
 
     def _apply_co2_calibration(self, data: dict[str, object]) -> None:
         # The raw RS485 stream carries the sensor's own reading. Show the value
@@ -325,7 +372,9 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
             data = dict(data)
             for key in SAMPLE_KEYS:
                 if key in self.data:
-                    data[key] = self.data[key]
+                    # Stored T3/supply air are corrected or replaced; carry the bus value.
+                    data[key] = self.data.get(f"{key}_raw", self.data[key]) \
+                        if key in RAW_KEPT_KEYS else self.data[key]
                 else:
                     data.pop(key, None)
         self._sync_unit_filter(data)
@@ -351,6 +400,8 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
             merged.update(filter_values(self._filter_reset_epoch, self._filter_interval_days))
             self._apply_unit_filter(merged)
         self._apply_co2_calibration(merged)
+        self._apply_t3_calibration(merged)
+        self._apply_supply_air_override(merged)
         self._update_derived_temperatures(merged)
         self._update_filter_history_values(merged)
         self._update_air_quality(merged)

@@ -100,8 +100,8 @@ def coordinator_class():
         def async_set_updated_data(self, data):
             self.data = data
             self.updates.append(dict(data))
-    import logging, time, datetime
-    ns = dict(asyncio=asyncio, logging=logging, time=time, datetime=datetime.datetime,
+    import logging, math, time, datetime
+    ns = dict(asyncio=asyncio, logging=logging, math=math, time=time, datetime=datetime.datetime,
               timedelta=datetime.timedelta, timezone=datetime.timezone,
               TEMPERATURE_KEYS=TEMPERATURE_KEYS, DataUpdateCoordinator=Base,
               HomeAssistant=object, callback=lambda func: func, derive_alarm_values=derive_alarm_values,
