@@ -31,6 +31,7 @@ from .entity import parent_link, sub_model
 from .controller_entity import (
     VALVE_INFO_KEYS,
     ControllerEntity,
+    afterheat_model_info,
     afterheat_valve_info,
     afterheat_valve_percent,
     has_afterheat_control,
@@ -131,6 +132,9 @@ class AfterheatClimate(ControllerEntity, ClimateEntity):
         info = afterheat_valve_info(state)
         if info:
             attributes.update(info)
+        learning = afterheat_model_info(state)
+        if learning:
+            attributes.update(learning)
         return attributes or None
 
     def _current_temperature(self) -> float | None:

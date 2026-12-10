@@ -75,6 +75,8 @@
       "afterheat_level": {"name": "Eftervarme trin"},
       "afterheat_level_wanted": {"name": "Eftervarme mål-trin"},
       "afterheat_target": {"name": "Eftervarme mål"},
+      "afterheat_model_progress": {"name": "Eftervarme: indlæring"},
+      "afterheat_model_state": {"name": "Eftervarme: model", "state": {"learning": "Lærer", "uncertain": "Usikker", "ready": "Klar"}},
       "afterheat_valve_controller": {"name": "Eftervarme ventilstyring", "state": {"shelly": "Shelly styrer", "starting": "Shelly tager over", "hac1": "HAC1 styrer"}},
       "afterheat_control_reason": {"name": "Eftervarme styring"}
     },

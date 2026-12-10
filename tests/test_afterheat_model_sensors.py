@@ -75,3 +75,54 @@ def test_none_values_are_unavailable_without_errors():
     entity = {k: e for k, e in setup_platform(sensor, coordinator).items() if k in MODEL}[PREFIX + "power"]
     coordinator.controller_state = {}
     assert not entity.available and entity.native_value is None
+
+
+LEARNING = {
+    "afterheat_control_mode": "pi", "afterheat_setpoint": 21,
+    "afterheat_model_state": "learning", "afterheat_model_progress_percent": 40,
+    "afterheat_model_learned_minutes": 12, "afterheat_model_needed_minutes": 30,
+    "afterheat_model_since_relearn_minutes": 15, "afterheat_model_prediction_error_k": 0.4,
+    "afterheat_model_pace_limited": True, "afterheat_model_relearn_at": 1000, "afterheat_model_relearn_reason": "owner",
+    "afterheat_model_text": "Lærer anlægget at kende: 12 af 30 min (40 %)",
+}
+
+
+def learning_entities(state):
+    found = setup_platform(sensor, Coordinator(state))
+    return found.get("afterheat_model_progress_percent"), found.get("afterheat_model_state")
+
+
+def test_learning_sensors_and_climate_attributes():
+    from hch_passivelink.climate import AfterheatClimate
+
+    progress, word = learning_entities(LEARNING)
+    assert progress.native_value == 40 and progress.native_unit_of_measurement == "%" and progress.available
+    assert progress.extra_state_attributes["text"].startswith("Lærer anlægget")
+    assert progress.extra_state_attributes["learned_minutes"] == 12
+    assert progress.extra_state_attributes["pace_limited"] is True
+    assert progress.extra_state_attributes["relearn_reason"] == "owner"
+    assert word.native_value == "learning" and word.available
+    assert progress._attr_unique_id == "hch5_pi_controller_afterheat_model_progress_percent"
+    assert word._attr_unique_id == "hch5_pi_controller_afterheat_model_state"
+    attributes = AfterheatClimate(Coordinator(LEARNING)).extra_state_attributes
+    assert attributes["model_state"] == "learning" and attributes["learning_progress"] == 40
+    assert attributes["learning_text"].startswith("Lærer")
+
+
+def test_older_gateway_gives_nothing_and_no_errors():
+    from hch_passivelink.climate import AfterheatClimate
+
+    old = {"afterheat_control_mode": "pi", "afterheat_setpoint": 21}
+    # Deferred: nothing is created until the Pi reports a value.
+    assert learning_entities(old) == (None, None) or all(not e.has_data for e in learning_entities(old))
+    from hch_passivelink.sensor import AfterheatLearningSensor, AfterheatModelStateSensor
+
+    progress, word = AfterheatLearningSensor(Coordinator(old)), AfterheatModelStateSensor(Coordinator(old))
+    assert progress.native_value is None and not progress.available and not progress.has_data
+    assert word.native_value is None and not word.available and not word.has_data
+    assert progress.extra_state_attributes["learned_minutes"] is None
+    attributes = AfterheatClimate(Coordinator(old)).extra_state_attributes
+    assert attributes is None or "learning_progress" not in attributes
+    bad = {**old, "afterheat_model_state": "weird", "afterheat_model_progress_percent": float("nan")}
+    progress, word = AfterheatLearningSensor(Coordinator(bad)), AfterheatModelStateSensor(Coordinator(bad))
+    assert progress.native_value is None and word.native_value is None

@@ -234,3 +234,32 @@ class AfterheatControlEntity(ControllerEntity):
     @property
     def has_data(self) -> bool:
         return has_afterheat_control(self.coordinator.controller_state)
+
+
+# HCH5 Control 1.14.0-beta.23+: the afterheat model's learning progress, in plain words.
+MODEL_STATES = ("learning", "uncertain", "ready")
+
+
+def _number_or_none(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return value
+
+
+def afterheat_model_state(state: dict) -> str | None:
+    value = state.get("afterheat_model_state")
+    return value if value in MODEL_STATES else None
+
+
+def afterheat_model_info(state: dict) -> dict | None:
+    """Learning progress of the afterheat model for entity attributes; None on an older gateway."""
+    word = afterheat_model_state(state)
+    percent = _number_or_none(state.get("afterheat_model_progress_percent"))
+    if word is None and percent is None and not isinstance(state.get("afterheat_model_text"), str):
+        return None
+    text = state.get("afterheat_model_text")
+    return {
+        "model_state": word,
+        "learning_progress": None if percent is None else int(round(percent)),
+        "learning_text": text if isinstance(text, str) and text else None,
+    }

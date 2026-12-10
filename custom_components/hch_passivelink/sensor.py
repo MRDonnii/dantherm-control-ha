@@ -27,8 +27,10 @@ from homeassistant.util import dt as dt_util
 from .controller_entity import (
     AFTERHEAT_VALVE_KEY,
     AfterheatControlEntity,
+    MODEL_STATES,
     VALVE_CONTROLLERS,
     ControllerEntity,
+    afterheat_model_state,
     afterheat_valve_controller,
     afterheat_valve_info,
     afterheat_valve_percent,
@@ -595,6 +597,78 @@ class AfterheatValveControlSensor(ControllerEntity, SensorEntity):
         return {"valve_state": state.get("afterheat_valve_state"), "valve_reason": state.get("afterheat_valve_reason")}
 
 
+class AfterheatLearningSensor(ControllerEntity, SensorEntity):
+    """How far the afterheat model is in learning the plant, in percent, with the plain-Danish text."""
+
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_icon = "mdi:school-outline"
+    _attr_suggested_display_precision = 0
+    _attr_translation_key = "afterheat_model_progress"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "afterheat_model_progress_percent", "Eftervarme: indlæring")
+
+    @property
+    def native_value(self):
+        value = self.coordinator.controller_state.get("afterheat_model_progress_percent")
+        return int(round(value)) if _number(value) is not None else None
+
+    @property
+    def available(self) -> bool:
+        client = getattr(self.coordinator, "controller_client", None)
+        return bool(client and client.connected and self.native_value is not None)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        state = self.coordinator.controller_state
+        return {
+            "model_state": afterheat_model_state(state),
+            "text": state.get("afterheat_model_text") if isinstance(state.get("afterheat_model_text"), str) else None,
+            "learned_minutes": state.get("afterheat_model_learned_minutes"),
+            "needed_minutes": state.get("afterheat_model_needed_minutes"),
+            "since_relearn_minutes": state.get("afterheat_model_since_relearn_minutes"),
+            "prediction_error_k": state.get("afterheat_model_prediction_error_k"),
+            "pace_limited": state.get("afterheat_model_pace_limited"),
+            "relearn_at": state.get("afterheat_model_relearn_at"),
+            "relearn_reason": state.get("afterheat_model_relearn_reason"),
+        }
+
+    @property
+    def has_data(self) -> bool:
+        return self.native_value is not None
+
+
+class AfterheatModelStateSensor(ControllerEntity, SensorEntity):
+    """The afterheat model: learning, uncertain or ready."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(MODEL_STATES)
+    _attr_icon = "mdi:brain"
+    _attr_translation_key = "afterheat_model_state"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "afterheat_model_state", "Eftervarme: model")
+
+    @property
+    def native_value(self):
+        return afterheat_model_state(self.coordinator.controller_state)
+
+    @property
+    def available(self) -> bool:
+        client = getattr(self.coordinator, "controller_client", None)
+        return bool(client and client.connected and self.native_value is not None)
+
+    @property
+    def has_data(self) -> bool:
+        return self.native_value is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        text = self.coordinator.controller_state.get("afterheat_model_text")
+        return {"text": text if isinstance(text, str) else None}
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
     entities = [
@@ -624,5 +698,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         )
         entities.append(AfterheatControlSensor(coordinator))
         entities.append(AfterheatValveControlSensor(coordinator))
+        entities.extend([AfterheatLearningSensor(coordinator), AfterheatModelStateSensor(coordinator)])
         entities.extend(AfterheatModelSensor(coordinator, *spec) for spec in AFTERHEAT_MODEL_SPECS)
     async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)

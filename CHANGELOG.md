@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0-beta.27
+Ændret af Claude AI.
+
+- **Man kan følge, hvor langt eftervarmens model er i at lære.** To nye sensorer under controlleren: "Eftervarme: indlæring" (procent, med en dansk tekst, minutter lært, forudsigelsesnøjagtighed og tidspunkt for næste forfra-læring som egenskaber) og "Eftervarme: model" (Lærer / Usikker / Klar).
+- **Samme oplysninger står ved temperaturen.** Eftervarme-termostaten har fået egenskaberne `model_state`, `learning_progress` og `learning_text`, så et termostatkort kan vise dem ved siden af den ønskede temperatur.
+- Kræver Dantherm Control 1.14.0-beta.23 eller nyere; ældre Pi'er giver ingen nye sensorer og ingen fejl.
+
 ## 0.9.0-beta.26
 Ændret af Claude AI.
 

@@ -105,6 +105,9 @@ OPTIONAL_CONTROLLER_KEYS = {
     "cool_boost_remaining_seconds",
     # HCH5 Control 1.14.0+: the Shelly drives the afterheat valve.
     "afterheat_valve_state",
+    # HCH5 Control 1.14.0-beta.23+: how far the afterheat model is in learning.
+    "afterheat_model_progress_percent",
+    "afterheat_model_state",
 }
 
 
