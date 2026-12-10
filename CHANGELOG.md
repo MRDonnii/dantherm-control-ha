@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.0-beta.24
+- Eftervarme-termostaten kan stilles i trin på 0,5 °C (Shelly-ventilen styrer efter halve grader).
+
 ## 0.9.0-beta.23
 Ændret af Claude AI.
 

@@ -53,7 +53,7 @@ class AfterheatClimate(ControllerEntity, ClimateEntity):
 
     _attr_supported_features = ClimateEntityFeature.TARGET_TEMPERATURE
     _attr_max_temp = 35
-    _attr_target_temperature_step = 1
+    _attr_target_temperature_step = 0.5
     _attr_icon = "mdi:radiator"
     # The HAC1 level attributes are for the live card; the level, wanted level,
     # target and reason are recorded by their own sensors. The wanted level and
@@ -161,11 +161,14 @@ class AfterheatClimate(ControllerEntity, ClimateEntity):
         value = kwargs.get("temperature")
         if value is None:
             return
-        setpoint = int(round(float(value)))
+        # Half degrees: the Shelly valve regulates the air to them; HAC1 (fallback) rounds itself.
+        setpoint = math.floor(float(value) * 2 + 0.5) / 2
         floor = self.frost_lock_floor if self.frost_lock else None
         if floor is not None and setpoint < floor <= float(value):
-            # A fractional floor (e.g. 18.5) chosen as is must not round below it.
-            setpoint = math.ceil(floor)
+            # A fractional floor (e.g. 18.3) chosen as is must not round below it.
+            setpoint = math.ceil(floor * 2) / 2
+        if float(setpoint).is_integer():
+            setpoint = int(setpoint)
         if floor is not None and setpoint < floor:
             raise ServiceValidationError(
                 translation_domain=DOMAIN,

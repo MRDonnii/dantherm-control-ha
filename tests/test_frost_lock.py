@@ -106,7 +106,7 @@ def test_fractional_floor_is_not_rounded_below():
     entity = climate({**LOCKED, "afterheat_frost_lock_floor": 18.5})
     assert entity.min_temp == 18.5
     asyncio.run(entity.async_set_temperature(temperature=18.5))
-    assert entity.coordinator.commands == [{"afterheat_setpoint": 19}]
+    assert entity.coordinator.commands == [{"afterheat_setpoint": 18.5}]
     with pytest.raises(ServiceValidationError) as low:
         asyncio.run(entity.async_set_temperature(temperature=18.2))
     assert low.value.translation_placeholders == {"floor": "18,5"}
@@ -202,3 +202,12 @@ def test_client_marks_pi_refusals():
     with pytest.raises(ConnectionError) as error:
         asyncio.run(client_for(502, ValueError("not json")).async_command({}))
     assert str(error.value) == "Controller HTTP 502"
+
+
+def test_half_degree_steps():
+    entity = climate(LOCKED)
+    assert entity.target_temperature_step == 0.5
+    asyncio.run(entity.async_set_temperature(temperature=21.5))
+    asyncio.run(entity.async_set_temperature(temperature=21.3))
+    asyncio.run(entity.async_set_temperature(temperature=22.0))
+    assert entity.coordinator.commands == [{"afterheat_setpoint": 21.5}, {"afterheat_setpoint": 21.5}, {"afterheat_setpoint": 22}]
