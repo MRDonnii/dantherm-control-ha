@@ -151,7 +151,9 @@
           "heat_price_entity": "Heat price in DKK/kWh (optional, øre/kWh is converted)",
           "weather_entity": "Weather source for the WebUI and optional humidity control",
           "forecast_high_entity": "Highest temperature next 24 h (forecast, for night cooling)",
-          "today_high_entity": "Highest temperature today (for night cooling)"
+          "today_high_entity": "Highest temperature today (for night cooling)",
+          "heating_supply_entity": "Heating supply temperature of the district-heating unit (optional, for the afterheat control)",
+          "heating_supply_wanted_entity": "Wanted heating supply temperature of the district-heating unit (optional, shown in the WebUI)"
         }
       },
       "controller_menu": {

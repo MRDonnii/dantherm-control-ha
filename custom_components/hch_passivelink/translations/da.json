@@ -151,7 +151,9 @@
           "heat_price_entity": "Varmepris i kr/kWh (valgfri, øre/kWh omregnes)",
           "weather_entity": "Vejrkilde til WebUI og valgfri fugtstyring",
           "forecast_high_entity": "Højeste temperatur næste døgn (vejrudsigt, til natkøling)",
-          "today_high_entity": "Højeste temperatur i dag (til natkøling)"
+          "today_high_entity": "Højeste temperatur i dag (til natkøling)",
+          "heating_supply_entity": "Fjernvarmeunittens målte fremløb til varmen (valgfri, til eftervarmens styring)",
+          "heating_supply_wanted_entity": "Fjernvarmeunittens ønskede fremløb (valgfri, vises i WebUI)"
         }
       },
       "controller_menu": {

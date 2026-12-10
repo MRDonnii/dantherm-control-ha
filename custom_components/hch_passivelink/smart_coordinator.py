@@ -13,10 +13,16 @@ from homeassistant.components import persistent_notification
 from homeassistant.core import Event, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
-from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.event import (
+    async_call_later,
+    async_track_state_change_event,
+    async_track_time_interval,
+)
 
 from .const import (
     CONF_FORECAST_HIGH_ENTITY,
+    CONF_HEATING_SUPPLY_ENTITY,
+    CONF_HEATING_SUPPLY_WANTED_ENTITY,
     CONF_TODAY_HIGH_ENTITY,
     DEFAULT_FORECAST_HIGH_ENTITY,
     DEFAULT_TODAY_HIGH_ENTITY,
@@ -24,7 +30,7 @@ from .const import (
     ROOM_SENSOR_KEYS,
     ROOM_SENSOR_RANGES,
 )
-from .forecast_source import forecast_signals, resolve_entity
+from .forecast_source import forecast_signals, resolve_entity, water_signals
 from .coordinator import (
     HEALTH_ISSUE_DELAY,
     ISSUE_CONTROLLER_TOKEN,
@@ -38,6 +44,8 @@ from .sensor_age import reported_age_seconds
 
 _LOGGER = logging.getLogger(__name__)
 SIGNAL_VALID_FOR = 300
+WATER_VALID_FOR = 120   # the heating supply: the Pi drops it 2 min after it came anyway
+WATER_PUSH_MIN_S = 10.0
 # How often HA's area/sensor catalogue is sent to the Pi for the WebUI page "Rum".
 CATALOG_INTERVAL = timedelta(minutes=10)
 # The Pi keeps the catalogue in memory; resend it when it is older than this (or gone after a restart).
@@ -152,6 +160,7 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
                  energy_entities: dict[str, str | None] | None = None,
                  weather_entity: str | None = None,
                  climate_entities: dict[str, str] | None = None,
+                 water_entities: dict[str, str] | None = None,
                  rooms_enabled: bool | None = None,
                  device_seen_enabled: bool = False,
                  **kwargs) -> None:
@@ -199,6 +208,12 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
         # Forecast highs for the Pi's night cooling
         # (options: a chosen entity, "" for none, or absent for the default).
         self.climate_entities = dict(climate_entities or {})
+        # The district-heating unit's heating supply (measured / wanted) for the afterheat's water side:
+        # sent on change (at most every WATER_PUSH_MIN_S) and each minute; the Pi uses it only while fresh.
+        self.water_entities = {key: value for key, value in (water_entities or {}).items() if value}
+        self._remove_water_listener = None
+        self._water_sent_at = 0.0
+        self._cancel_water_push = None  # a push held back by WATER_PUSH_MIN_S, sent when it has passed
 
     def co2_offset(self) -> int:
         """The Pi's CO2 calibration, so HA shows the same corrected CO2 as the WebUI."""
@@ -581,11 +596,52 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
         except Exception as error:  # noqa: BLE001 - optional; retried next minute
             _LOGGER.debug("Unable to send the forecast highs to Pi controller: %s", error)
 
+    def _water_payload(self) -> dict[str, object]:
+        return water_signals(self.hass.states.get, self.water_entities.get(CONF_HEATING_SUPPLY_ENTITY),
+                             self.water_entities.get(CONF_HEATING_SUPPLY_WANTED_ENTITY))
+
+    async def _async_send_water_signals(self) -> None:
+        """The heating supply for the Pi's afterheat (0.9.0-beta.26); nothing without chosen entities."""
+        if self.controller_client is None or not self.water_entities:
+            return
+        payload = self._water_payload()
+        if not payload:
+            return
+        sent_before, self._water_sent_at = self._water_sent_at, self.hass.loop.time()
+        try:
+            await self.controller_client.async_send_signals(payload, WATER_VALID_FOR)
+        except asyncio.CancelledError:
+            self._water_sent_at = sent_before
+            raise
+        except Exception as error:  # noqa: BLE001 - optional; retried on the next change or minute
+            self._water_sent_at = sent_before  # a failed send holds nothing back
+            _LOGGER.debug("Unable to send the heating supply to Pi controller: %s", error)
+
+    @callback
+    def _schedule_water_push(self, _event: Event | None = None) -> None:
+        """Send the heating supply now, or (a change within WATER_PUSH_MIN_S of the last send) once when
+        that time has passed: a change is never dropped until the next minute's renewal."""
+        if _event is not None:
+            wait = WATER_PUSH_MIN_S - (self.hass.loop.time() - self._water_sent_at)
+            if wait > 0:
+                if self._cancel_water_push is None:
+                    self._cancel_water_push = async_call_later(self.hass, wait, self._water_push_later)
+                return
+        self.hass.async_create_background_task(
+            self._async_send_water_signals(), "Dantherm HCH heating supply push"
+        )
+
+    @callback
+    def _water_push_later(self, _now: object = None) -> None:
+        self._cancel_water_push = None
+        self._schedule_water_push()
+
     async def _async_renew_signals(self) -> None:
         await self._async_send_unit_power()
         await self._async_send_energy_signals()
         await self._async_send_weather()
         await self._async_send_climate_signals()
+        await self._async_send_water_signals()
         if self.controller_client is None or not self.fireplace_signal:
             return
         try:
@@ -643,6 +699,11 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
         self.hass.async_create_background_task(
             self._async_send_climate_signals(), "Dantherm HCH forecast push"
         )
+        if self.water_entities:
+            self._remove_water_listener = async_track_state_change_event(
+                self.hass, list(self.water_entities.values()), self._schedule_water_push
+            )
+            self._schedule_water_push()
         if self.rooms_enabled:
             self._update_room_listener()
             self._remove_room_timer = async_track_time_interval(
@@ -664,6 +725,12 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
             )
 
     async def async_shutdown(self) -> None:
+        if self._remove_water_listener is not None:
+            self._remove_water_listener()
+            self._remove_water_listener = None
+        if self._cancel_water_push is not None:
+            self._cancel_water_push()
+            self._cancel_water_push = None
         if self._remove_weather_listener is not None:
             self._remove_weather_listener()
             self._remove_weather_listener = None

@@ -75,3 +75,37 @@ def test_translations_cover_the_new_signal_fields(lang):
     data = json.loads((TRANSLATIONS / f"{lang}.json").read_text(encoding="utf-8"))["options"]["step"]["controller_sensors"]["data"]
     assert {"forecast_high_entity", "today_high_entity"} <= set(data)
     assert "home_away_entity" not in data
+
+
+def test_heating_supply_entities_are_chosen_cleared_and_kept(monkeypatch):
+    # Chosen on the sensor page; an emptied selector removes the option (no default is ever picked).
+    flow, shown = _flow({"heating_supply_entity": "sensor.supply"})
+    flow.hass = SimpleNamespace(states=SimpleNamespace(get=lambda _e: None, async_all=lambda _domain: []))
+    flow._pending = {"heating_supply_entity": "sensor.supply"}
+    asyncio.run(flow.async_step_controller_sensors())
+    suggested = {str(key): key.description.get("suggested_value") for key in shown["data_schema"].schema}
+    assert suggested["heating_supply_entity"] == "sensor.supply"
+    assert suggested["heating_supply_wanted_entity"] is None
+    flow.async_step_controller_menu = lambda: asyncio.sleep(0)
+    asyncio.run(flow.async_step_controller_sensors({"heating_supply_wanted_entity": "sensor.wanted"}))
+    assert "heating_supply_entity" not in flow._pending
+    assert flow._pending["heating_supply_wanted_entity"] == "sensor.wanted"
+
+    # The first options page keeps them (they are only changed on the sensor page).
+    from hch_passivelink import config_flow as cf
+
+    class Probe:
+        def __init__(self, *_args):
+            pass
+
+        async def probe(self):
+            return None
+    monkeypatch.setattr(cf, "PassiveSerialClient", Probe)
+    flow, _shown = _flow({"connection_type": "serial", "serial_port": "/dev/ttyUSB0",
+                          "heating_supply_entity": "sensor.supply"})
+    flow.hass = SimpleNamespace(config_entries=SimpleNamespace(async_entries=lambda _domain: []))
+    flow._config_entry = SimpleNamespace(entry_id="x", data={}, options=flow._current)
+    flow.async_create_entry = lambda **kwargs: kwargs
+    result = asyncio.run(flow.async_step_init({"connection_type": "serial", "serial_port": "/dev/ttyUSB0",
+                                               "controller_api_enabled": False}))
+    assert result["data"]["heating_supply_entity"] == "sensor.supply"

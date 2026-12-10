@@ -53,6 +53,11 @@ CONF_TODAY_HIGH_ENTITY = "today_high_entity"
 DEFAULT_FORECAST_HIGH_ENTITY = "sensor.dmi_vejr_hojeste_temperatur_naeste_dogn_ensemble_90"
 DEFAULT_TODAY_HIGH_ENTITY = "sensor.dmi_vejr_hojeste_temperatur_i_dag"
 CLIMATE_SIGNAL_ENTITIES = (CONF_FORECAST_HIGH_ENTITY, CONF_TODAY_HIGH_ENTITY)
+# The heating supply (measured and wanted) of the district-heating unit feeding the afterheat coil,
+# for the Pi's water side (0.9.0-beta.26). Optional, no default: not set = nothing sent.
+CONF_HEATING_SUPPLY_ENTITY = "heating_supply_entity"
+CONF_HEATING_SUPPLY_WANTED_ENTITY = "heating_supply_wanted_entity"
+WATER_SIGNAL_ENTITIES = (CONF_HEATING_SUPPLY_ENTITY, CONF_HEATING_SUPPLY_WANTED_ENTITY)
 ENERGY_SIGNAL_ENTITIES = (
     CONF_UNIT_POWER_ENTITY,
     CONF_UNIT_ENERGY_TODAY_ENTITY,

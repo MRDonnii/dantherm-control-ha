@@ -26,6 +26,35 @@ def resolve_entity(configured: dict, key: str, default: str | None, exists: Call
     return default if default and exists(default) else None
 
 
+def water_number(state: object) -> float | None:
+    """A numeric water temperature between 5 and 95 °C, or None. The entity's unit must be °C (or none
+    given); °F is converted, any other unit gives None."""
+    value = getattr(state, "state", None)
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    attributes = getattr(state, "attributes", None) or {}
+    unit = attributes.get("unit_of_measurement") if hasattr(attributes, "get") else None
+    if unit in ("°F", "F"):
+        result = (result - 32.0) * 5.0 / 9.0
+    elif unit not in (None, "", "°C", "C"):
+        return None
+    return round(result, 2) if 5 <= result <= 95 else None
+
+
+def water_signals(get_state: Callable[[str], object], supply_entity: str | None,
+                  wanted_entity: str | None) -> dict[str, object]:
+    """The heating supply the Pi takes for the afterheat's water side: heating_supply_c and
+    heating_supply_wanted_c (None clears; nothing for a field without an entity)."""
+    signals: dict[str, object] = {}
+    if supply_entity:
+        signals["heating_supply_c"] = water_number(get_state(supply_entity))
+    if wanted_entity:
+        signals["heating_supply_wanted_c"] = water_number(get_state(wanted_entity))
+    return signals
+
+
 def forecast_signals(get_state: Callable[[str], object], forecast_entity: str | None,
                      today_entity: str | None) -> dict[str, object]:
     """The leased signals the Pi takes: forecast_high_c and today_high_c (None clears)."""

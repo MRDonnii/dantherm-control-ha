@@ -57,6 +57,7 @@ from .const import (
     DEFAULT_FORECAST_HIGH_ENTITY,
     DEFAULT_TODAY_HIGH_ENTITY,
     ENERGY_SIGNAL_ENTITIES,
+    WATER_SIGNAL_ENTITIES,
     CONF_SMART_ROOMS,
     DEFAULT_CONTROLLER_PORT,
     DEFAULT_FILTER_NOTIFY_DAYS,
@@ -369,6 +370,9 @@ class PassiveLinkOptionsFlow(config_entries.OptionsFlow):
                         self._pending[key] = current[key]
                 if current.get(CONF_WEATHER_ENTITY):
                     self._pending[CONF_WEATHER_ENTITY] = current[CONF_WEATHER_ENTITY]
+                for key in WATER_SIGNAL_ENTITIES:
+                    if current.get(key):
+                        self._pending[key] = current[key]
                 for key in CLIMATE_SIGNAL_ENTITIES:
                     if key in current:  # "" (cleared) is kept too: it means "send nothing"
                         self._pending[key] = current[key]
@@ -482,11 +486,10 @@ class PassiveLinkOptionsFlow(config_entries.OptionsFlow):
         """Choose which HA sensors are leased to the controller at the chosen IP."""
         if user_input is not None:
             # An emptied optional entity selector is absent from user_input.
-            for key in (*ENERGY_SIGNAL_ENTITIES, CONF_WEATHER_ENTITY):
+            chosen_only = (*ENERGY_SIGNAL_ENTITIES, CONF_WEATHER_ENTITY, *WATER_SIGNAL_ENTITIES)
+            for key in chosen_only:
                 self._pending.pop(key, None)
-            self._pending.update(
-                {key: user_input[key] for key in (*ENERGY_SIGNAL_ENTITIES, CONF_WEATHER_ENTITY) if user_input.get(key)}
-            )
+            self._pending.update({key: user_input[key] for key in chosen_only if user_input.get(key)})
             # Cleared: "" so the default is not picked again.
             for key in CLIMATE_SIGNAL_ENTITIES:
                 self._pending[key] = user_input.get(key) or ""
@@ -508,6 +511,10 @@ class PassiveLinkOptionsFlow(config_entries.OptionsFlow):
             else:
                 suggested = default if self.hass.states.get(default) is not None else None
             fields[vol.Optional(key, description={"suggested_value": suggested})] = selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="sensor", multiple=False)
+            )
+        for key in WATER_SIGNAL_ENTITIES:  # no default: only what the owner picks
+            fields[vol.Optional(key, description={"suggested_value": self._pending.get(key)})] = selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="sensor", multiple=False)
             )
         return self.async_show_form(

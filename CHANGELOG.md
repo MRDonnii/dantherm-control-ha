@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0-beta.26
+Ændret af Claude AI.
+
+- **Fjernvarmens fremløb kan sendes til Pi'en.** Under "Sensorer til controlleren" kan du vælge fjernvarmeunittens målte fremløb til varmen og dens ønskede fremløb (fx Wavin Calefa). Felterne er tomme som standard, og så sendes intet. Valgt sendes de, når de ændrer sig, og hvert minut. Kommer en ændring under 10 sekunder efter den sidste, sendes den, så snart de 10 sekunder er gået (den tabes ikke). Kun sensorer i °C bruges (°F regnes om). Dantherm Control (1.14.0-beta.20+) viser dem i WebUI og bruger det målte fremløb, hvis dens egen føler på eftervarmens fremløb mangler.
+
 ## 0.9.0-beta.25
 Ændret af Claude AI.
 

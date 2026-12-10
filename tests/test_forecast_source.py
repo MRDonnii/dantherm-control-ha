@@ -34,3 +34,26 @@ def test_signals_for_the_pi_carry_only_the_forecast():
               "alarm_control_panel.a": state("armed_away")}
     assert forecast_signals(states.get, "sensor.f", "sensor.t") == {"forecast_high_c": 26.3, "today_high_c": None}
     assert forecast_signals(states.get, None, None) == {}
+
+
+def test_heating_supply_signals_only_for_chosen_entities():
+    from hch_passivelink.forecast_source import water_number, water_signals
+    states = {"sensor.supply": state("50.94"), "sensor.wanted": state("unavailable")}
+    assert water_signals(states.get, None, None) == {}
+    assert water_signals(states.get, "sensor.supply", None) == {"heating_supply_c": 50.94}
+    assert water_signals(states.get, "sensor.supply", "sensor.wanted") == {
+        "heating_supply_c": 50.94, "heating_supply_wanted_c": None}
+    assert water_number(state("120")) is None
+    assert water_number(state("4")) is None
+    assert water_number(None) is None
+
+
+def test_heating_supply_only_in_celsius():
+    from hch_passivelink.forecast_source import water_number
+
+    def with_unit(value, unit):
+        return SimpleNamespace(state=value, attributes={"unit_of_measurement": unit})
+    assert water_number(with_unit("50.9", "°C")) == 50.9
+    assert water_number(with_unit("122", "°F")) == 50.0
+    assert water_number(with_unit("323.15", "K")) is None  # an unknown unit is not guessed
+    assert water_number(SimpleNamespace(state="50.9", attributes={})) == 50.9
