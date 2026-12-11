@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-beta.30
+Ændret af Claude AI.
+
+- **Udsugningskanalens egen temperaturføler.** Nye sensorer fra Pi'en (1.14.0-beta.31+): "Udsugningskanal temperatur" (med status og alder som egenskaber), "Udsugningsluft temperatur" (med kilde som egenskab: kanalføleren eller T3), "T3 rå (anlæg)" og "T3 afvigelse forslag" (K, med samples/needed/learning som egenskaber). De to sidste er diagnose.
+- Sensorerne oprettes kun, når Pi'en sender felterne (ældre Pi giver ingen nye entiteter). Er værdien tom, vises sensoren som ukendt i stedet for at fejle.
+
 ## 0.9.0-beta.29
 Ændret af Claude AI.
 

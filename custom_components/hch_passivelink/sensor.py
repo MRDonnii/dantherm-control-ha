@@ -797,6 +797,49 @@ class ShellyFirmwareSensor(_FieldPresentSensor):
         return value.strip() if isinstance(value, str) and value.strip() else None
 
 
+class DuctTemperatureSensor(_FieldPresentSensor):
+    """Extract duct / extract air temperatures and the T3 offset suggestion (gateway 1.14.0-beta.31+).
+
+    Created only when the gateway sends the field; a null value shows as unknown.
+    """
+
+    def __init__(self, coordinator, key, name, unit, icon, attributes=(), *, diagnostic=False, temperature=True) -> None:
+        super().__init__(coordinator, key, name)
+        self._attr_native_unit_of_measurement = unit
+        self._attr_icon = icon
+        self._attr_state_class = SensorStateClass.MEASUREMENT
+        if temperature:
+            self._attr_device_class = SensorDeviceClass.TEMPERATURE
+        if not diagnostic:
+            self._attr_entity_category = None
+        self._attributes = tuple(attributes)
+
+    @property
+    def native_value(self) -> float | None:
+        value = self.controller_value
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            return None
+        return round(float(value), 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object] | None:
+        state = self.coordinator.controller_state
+        attributes = {name: state.get(key) for name, key in self._attributes if key in state}
+        return attributes or None
+
+
+DUCT_TEMPERATURE_SPECS = (
+    ("extract_duct_onewire_temperature", "Udsugningskanal temperatur", UnitOfTemperature.CELSIUS, "mdi:thermometer",
+     (("status", "extract_duct_onewire_status"), ("alder", "extract_duct_onewire_age_seconds")), False, True),
+    ("extract_air_temperature", "Udsugningsluft temperatur", UnitOfTemperature.CELSIUS, "mdi:thermometer-lines",
+     (("kilde", "extract_air_temperature_source"),), False, True),
+    ("extract_temp_raw", "T3 rå (anlæg)", UnitOfTemperature.CELSIUS, "mdi:thermometer-alert", (), True, True),
+    ("duct_t3_offset_suggested_k", "T3 afvigelse forslag", "K", "mdi:thermometer-check",
+     (("samples", "duct_t3_offset_samples"), ("needed", "duct_t3_offset_samples_needed"),
+      ("learning", "duct_t3_offset_learning")), True, False),
+)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
     entities = [
@@ -833,5 +876,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             HardwareProfileSensor(coordinator),
             ShellyFirmwareSensor(coordinator),
         ])
+        entities.extend(
+            DuctTemperatureSensor(coordinator, key, name, unit, icon, attributes, diagnostic=diagnostic, temperature=temperature)
+            for key, name, unit, icon, attributes, diagnostic, temperature in DUCT_TEMPERATURE_SPECS
+        )
     entities = filter_entities(hass, coordinator, "sensor", entities)
     async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)

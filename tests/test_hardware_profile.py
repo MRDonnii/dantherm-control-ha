@@ -112,3 +112,23 @@ def test_signature_is_sticky_and_detects_changes():
     assert profile_signature({"hw_afterheat": "no"}) == (True, False)
     assert profile_signature({}, (True, True)) == (True, True)  # state gone while disconnected: no flip
     assert profile_signature({"hw_afterheat": "yes", "hw_hac1": "detecting"}, (True, True)) == (False, False)
+
+
+def test_duct_temperature_sensors():
+    keys = {"extract_duct_onewire_temperature", "extract_air_temperature", "extract_temp_raw", "duct_t3_offset_suggested_k"}
+    assert not keys & set(setup_platform(sensor, Coordinator(dict(BASE))))  # older gateway: none
+    state = {**BASE, "extract_duct_onewire_temperature": 19.456, "extract_duct_onewire_status": "ok",
+             "extract_duct_onewire_age_seconds": 3, "extract_air_temperature": 20.1,
+             "extract_air_temperature_source": "onewire_extract_duct", "extract_temp_raw": 19.2,
+             "duct_t3_offset_suggested_k": None, "duct_t3_offset_samples": 5,
+             "duct_t3_offset_samples_needed": 30, "duct_t3_offset_learning": True}
+    sensors = setup_platform(sensor, Coordinator(state))
+    assert keys <= set(sensors)
+    duct = sensors["extract_duct_onewire_temperature"]
+    assert duct.name == "Udsugningskanal temperatur" and duct.native_value == 19.46
+    assert duct.extra_state_attributes == {"status": "ok", "alder": 3}
+    assert sensors["extract_air_temperature"].extra_state_attributes == {"kilde": "onewire_extract_duct"}
+    assert sensors["extract_temp_raw"].name == "T3 rå (anlæg)" and sensors["extract_temp_raw"].native_value == 19.2
+    offset = sensors["duct_t3_offset_suggested_k"]
+    assert offset.native_value is None and offset.has_data and offset.name == "T3 afvigelse forslag"
+    assert offset.extra_state_attributes == {"samples": 5, "needed": 30, "learning": True}
