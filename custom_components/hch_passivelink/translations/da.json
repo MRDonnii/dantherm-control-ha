@@ -35,7 +35,7 @@
       "supply_fan_rpm": {"name": "Indblæsningsventilator hastighed"},
       "extract_fan_percent": {"name": "Udsugningsventilator styring"},
       "supply_fan_percent": {"name": "Indblæsningsventilator styring"},
-      "heat_recovery_efficiency": {"name": "Temperaturvirkningsgrad"},
+      "heat_recovery_efficiency": {"name": "Varmegenvinding"},
       "supply_extract_delta": {"name": "Delta indblæsning/udsugning"},
       "operating_mode": {"name": "Driftstilstand", "state": {"fireplace": "Pejs", "standby": "Standby", "auto_or_boost": "Automatisk eller boost", "manual_1": "Manuelt trin 1", "manual_2": "Manuelt trin 2", "manual_3": "Manuelt trin 3", "auto_or_scheduled": "Automatisk eller ugeprogram"}},
       "current_level": {"name": "Aktuelt ventilationstrin", "state": {"off": "Slukket", "level_1": "Trin 1", "level_2": "Trin 2", "level_3": "Trin 3", "boost": "Boost"}},

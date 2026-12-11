@@ -206,9 +206,14 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
                 data["heat_recovery_efficiency"] = None
             else:
                 data["heat_recovery_efficiency"] = round((extract - exhaust) / span * 100, 1)
+        # With a Pi controller the main value is the supply-side recovery (how much the fresh air is
+        # warmed: the heat that comes back into the house), the same number the Pi's page shows.
+        pi_supply = getattr(self, "controller_state", {}).get("supply_recovery_percent")
+        if isinstance(pi_supply, (int, float)) and not data.get("bypass_active") and 0 <= pi_supply <= 105:
+            data["heat_recovery_efficiency"] = round(float(pi_supply), 1)
         efficiency = data.get("heat_recovery_efficiency")
         if isinstance(efficiency, (int, float)):
-            if efficiency >= 85:
+            if efficiency >= 80:
                 data["heat_recovery_status"] = "good"
             elif efficiency >= 70:
                 data["heat_recovery_status"] = "acceptable"

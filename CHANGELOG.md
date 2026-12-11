@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-beta.32
+Ændret af Claude AI.
+- **Varmegenvinding er nu det rigtige tal:** Med Pi'en viser hovedsensoren (før "Temperaturvirkningsgrad") hvor meget den friske luft varmes op, altså den varme der kommer tilbage i huset, og samme tal som Pi'ens side. Status "God" fra 80 %.
+- "Genvinding indblæsningsside" hedder nu "Varmegenvinding (ind i huset)", og "Genvinding udsugningsside" hedder "Afkastets afkøling (udsugningsside)". Entity-id'erne og historikken er de samme.
+- Median og reference følger med fra gateway 1.14.0-beta.37.
+
 ## 0.9.0-beta.31
 Ændret af Claude AI.
 - Pi'ens info-beskeder (fx frostrisiko i veksleren, som anlægget selv klarer) bliver ikke længere til en notifikation i Home Assistant. Advarsler og kritiske alarmer gør stadig. En eksisterende frostrisiko-notifikation fjernes af sig selv. Kræver gateway 1.14.0-beta.35 for frostrisikoen.

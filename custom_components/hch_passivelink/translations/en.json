@@ -35,7 +35,7 @@
       "supply_fan_rpm": {"name": "Supply fan speed"},
       "extract_fan_percent": {"name": "Extract fan control"},
       "supply_fan_percent": {"name": "Supply fan control"},
-      "heat_recovery_efficiency": {"name": "Temperature efficiency"},
+      "heat_recovery_efficiency": {"name": "Heat recovery"},
       "supply_extract_delta": {"name": "Supply/extract temperature delta"},
       "operating_mode": {"name": "Operating mode", "state": {"fireplace": "Fireplace", "standby": "Standby", "auto_or_boost": "Automatic or boost", "manual_1": "Manual level 1", "manual_2": "Manual level 2", "manual_3": "Manual level 3", "auto_or_scheduled": "Automatic or scheduled"}},
       "current_level": {"name": "Current ventilation level", "state": {"off": "Off", "level_1": "Level 1", "level_2": "Level 2", "level_3": "Level 3", "boost": "Boost"}},
