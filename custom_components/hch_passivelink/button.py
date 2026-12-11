@@ -83,6 +83,24 @@ class CoolBoostButton(ControllerEntity, ButtonEntity):
         await self.async_command({"cool_boost_minutes": self.minutes})
 
 
+class PatchButton(ControllerEntity, ButtonEntity):
+    """Sends one fixed patch to the Pi's config endpoint (same path as every other setting)."""
+
+    def __init__(self, coordinator, key: str, name: str, patch: dict, icon: str, category=None) -> None:
+        super().__init__(coordinator, key, name)
+        self._patch = patch
+        self._attr_icon = icon
+        self._attr_entity_category = category
+
+    @property
+    def available(self) -> bool:
+        client = getattr(self.coordinator, "controller_client", None)
+        return bool(client and client.connected)
+
+    async def async_press(self) -> None:
+        await self.async_command(dict(self._patch))
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
     if is_direct_mk2(coordinator):
@@ -92,4 +110,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     if coordinator.controller_client is not None:
         entities.extend(QuickBoostButton(coordinator, minutes) for minutes in (15, 30, 60, 0))
         entities.extend(CoolBoostButton(coordinator, minutes) for minutes in (30, 60, 120, 0))
+        entities.extend([
+            PatchButton(coordinator, "valve_crack_test_start", "Find ventilens åbningspunkt",
+                        {"afterheat_valve_crack_test": "start"}, "mdi:valve-open"),
+            PatchButton(coordinator, "valve_crack_test_stop", "Stop måling af åbningspunkt",
+                        {"afterheat_valve_crack_test": "stop"}, "mdi:valve-closed"),
+            PatchButton(coordinator, "afterheat_model_relearn", "Lær eftervarmen forfra",
+                        {"afterheat_model_relearn": True}, "mdi:school-outline", EntityCategory.CONFIG),
+        ])
     async_add_entities(entities)

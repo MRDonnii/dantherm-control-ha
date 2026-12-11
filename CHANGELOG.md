@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0-beta.28
+Ændret af Claude AI.
+
+- **Frostsikringens kilde vises.** Ny sensor "Frostsikring: kilde": enten "Anlæggets egen melding" eller "Blæserens omdrejninger".
+- **Fejl på indblæsningsblæseren.** Ny fejlsensor "Indblæsningsblæser: fejl" og ny fejlsensor "Eftervarmeventil: lækker ved lukning" (med Pi'ens egen tekst som egenskab).
+- **Find ventilens åbningspunkt.** Sensoren "Ventilens åbningspunkt: måling" viser Klar / Måler / Færdig / Afbrudt, med trin, årsag, forslag og resultater som egenskaber. Knapperne "Find ventilens åbningspunkt" og "Stop måling af åbningspunkt" starter og stopper målingen.
+- **Lær eftervarmen forfra.** Ny knap under indstillinger, der nulstiller eftervarmens model.
+- Frostlåsens årsag (`reason`) var allerede en egenskab på "Eftervarme frostlås" og er uændret. Entiteterne oprettes først, når Pi'en sender felterne; ældre Pi'er giver ingen nye entiteter.
+
 ## 0.9.0-beta.27
 Ændret af Claude AI.
 

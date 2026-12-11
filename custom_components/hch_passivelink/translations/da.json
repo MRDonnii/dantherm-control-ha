@@ -78,7 +78,9 @@
       "afterheat_model_progress": {"name": "Eftervarme: indlæring"},
       "afterheat_model_state": {"name": "Eftervarme: model", "state": {"learning": "Lærer", "uncertain": "Usikker", "ready": "Klar"}},
       "afterheat_valve_controller": {"name": "Eftervarme ventilstyring", "state": {"shelly": "Shelly styrer", "starting": "Shelly tager over", "hac1": "HAC1 styrer"}},
-      "afterheat_control_reason": {"name": "Eftervarme styring"}
+      "afterheat_control_reason": {"name": "Eftervarme styring"},
+      "unit_frost_source": {"name": "Frostsikring: kilde", "state": {"status": "Anlæggets egen melding", "rpm": "Blæserens omdrejninger"}},
+      "valve_crack_test": {"name": "Ventilens åbningspunkt: måling", "state": {"idle": "Klar", "running": "Måler", "done": "Færdig", "aborted": "Afbrudt"}}
     },
     "binary_sensor": {
       "bypass_active": {"name": "Bypass aktiv"},

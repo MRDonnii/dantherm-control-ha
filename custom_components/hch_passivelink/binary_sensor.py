@@ -119,6 +119,27 @@ class AfterheatFrostLockBinarySensor(ControllerStatusBinarySensor):
         }
 
 
+class PresenceBinarySensor(ControllerStatusBinarySensor):
+    """Created once the Pi's state carries the key at all (older firmware: never)."""
+
+    @property
+    def defer_until_data(self) -> bool:
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        return self.key in self.coordinator.controller_state
+
+
+class ValveSeatLeakBinarySensor(PresenceBinarySensor):
+    """The afterheat valve does not close tight; the Pi's plain-Danish text is an attribute."""
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        text = self.coordinator.controller_state.get("afterheat_valve_seat_leak_text")
+        return {"text": text[:255] if isinstance(text, str) else None}
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
     entities = [
@@ -136,4 +157,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             for key, name, device_class, category, icon in CONTROLLER_BINARY_SPECS
         )
         entities.append(AfterheatFrostLockBinarySensor(coordinator))
+        entities.append(PresenceBinarySensor(
+            coordinator, "actual_unit_frost_fan_fault", "Indblæsningsblæser: fejl",
+            BinarySensorDeviceClass.PROBLEM, EntityCategory.DIAGNOSTIC, "mdi:fan-alert"))
+        entities.append(ValveSeatLeakBinarySensor(
+            coordinator, "afterheat_valve_seat_leak", "Eftervarmeventil: lækker ved lukning",
+            BinarySensorDeviceClass.PROBLEM, EntityCategory.DIAGNOSTIC, "mdi:valve"))
     async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)

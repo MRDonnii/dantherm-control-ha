@@ -78,7 +78,9 @@
       "afterheat_model_progress": {"name": "Afterheat: learning"},
       "afterheat_model_state": {"name": "Afterheat: model", "state": {"learning": "Learning", "uncertain": "Uncertain", "ready": "Ready"}},
       "afterheat_valve_controller": {"name": "Afterheat valve control", "state": {"shelly": "Shelly controls", "starting": "Shelly taking over", "hac1": "HAC1 controls"}},
-      "afterheat_control_reason": {"name": "Afterheat control"}
+      "afterheat_control_reason": {"name": "Afterheat control"},
+      "unit_frost_source": {"name": "Frost protection: source", "state": {"status": "The unit's own message", "rpm": "Fan speed"}},
+      "valve_crack_test": {"name": "Valve opening point: measurement", "state": {"idle": "Ready", "running": "Measuring", "done": "Done", "aborted": "Aborted"}}
     },
     "binary_sensor": {
       "bypass_active": {"name": "Bypass active"},

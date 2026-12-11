@@ -669,6 +669,83 @@ class AfterheatModelStateSensor(ControllerEntity, SensorEntity):
         return {"text": text if isinstance(text, str) else None}
 
 
+FROST_SOURCES = ("status", "rpm")
+CRACK_STATUSES = ("idle", "running", "done", "aborted")
+
+
+class FrostSourceSensor(ControllerEntity, SensorEntity):
+    """What the unit's frost protection is based on: its own message or the fan speed."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(FROST_SOURCES)
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:snowflake-melt"
+    _attr_translation_key = "unit_frost_source"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "actual_unit_frost_source", "Frostsikring: kilde")
+
+    @property
+    def native_value(self):
+        value = self.controller_value
+        return value if value in FROST_SOURCES else None
+
+    @property
+    def defer_until_data(self) -> bool:
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        return self.key in self.coordinator.controller_state
+
+
+class ValveCrackTestSensor(ControllerEntity, SensorEntity):
+    """The measurement of the point where the afterheat valve starts to open."""
+
+    _attr_icon = "mdi:valve"
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = list(CRACK_STATUSES)
+    _attr_translation_key = "valve_crack_test"
+    _unrecorded_attributes = frozenset({"results", "suggestion", "reason"})
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "afterheat_valve_crack_test", "Ventilens åbningspunkt: måling")
+
+    def _test(self) -> dict | None:
+        value = self.controller_value
+        return value if isinstance(value, dict) else None
+
+    @property
+    def native_value(self):
+        test = self._test()
+        status = test.get("status") if test else None
+        return status if status in CRACK_STATUSES else None
+
+    @property
+    def defer_until_data(self) -> bool:
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        return self._test() is not None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object] | None:
+        test = self._test()
+        if test is None:
+            return None
+        results = test.get("results")
+        suggestion = test.get("suggestion")
+        reason = test.get("reason")
+        step = test.get("step")
+        return {
+            "step": step if isinstance(step, (int, float, str)) and not isinstance(step, bool) else None,
+            "reason": reason[:255] if isinstance(reason, str) else None,
+            "suggestion": suggestion[:255] if isinstance(suggestion, str) else None,
+            "results": results[-12:] if isinstance(results, list) else None,
+        }
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
     entities = [
@@ -700,4 +777,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         entities.append(AfterheatValveControlSensor(coordinator))
         entities.extend([AfterheatLearningSensor(coordinator), AfterheatModelStateSensor(coordinator)])
         entities.extend(AfterheatModelSensor(coordinator, *spec) for spec in AFTERHEAT_MODEL_SPECS)
+        entities.extend([FrostSourceSensor(coordinator), ValveCrackTestSensor(coordinator)])
     async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)
