@@ -9,6 +9,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .controller_entity import AFTERHEAT_CONTROL_KEY, AfterheatControlEntity, ControllerEntity
 from .entity import async_add_entities_when_ready
+from .hardware import filter_entities
 from .mk2_entities import Mk2LevelSelect, Mk2OperationSelect, is_direct_mk2
 
 
@@ -187,7 +188,7 @@ async def async_setup_entry(
         async_add_entities([Mk2OperationSelect(coordinator), Mk2LevelSelect(coordinator)])
     if coordinator.controller_client is None:
         return
-    async_add_entities_when_ready(entry, coordinator, async_add_entities, [
+    entities = [
         ControllerSelect(
             coordinator,
             "mode",
@@ -202,4 +203,7 @@ async def async_setup_entry(
         StandbyDurationSelect(coordinator),
         ControllerSelect(coordinator, "balance_ratio_mode", "Luftbalance kanalforhold", ["auto", "fixed"]),
         AfterheatControlModeSelect(coordinator),
-    ])
+    ]
+    async_add_entities_when_ready(
+        entry, coordinator, async_add_entities, filter_entities(hass, coordinator, "select", entities)
+    )

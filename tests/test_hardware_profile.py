@@ -1,0 +1,114 @@
+"""Hardware profile (gateway 1.14.0-beta.29+): only an explicit "no" hides entities."""
+
+import asyncio
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parents[1] / "custom_components"))
+
+pytest.importorskip("homeassistant")
+pytest.importorskip("serial")
+from test_afterheat_control import Coordinator, setup_platform  # noqa: E402
+
+from hch_passivelink import binary_sensor, button, climate, select, sensor  # noqa: E402
+from hch_passivelink.hardware import profile_signature  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def event_loop_for_entities():
+    loop = asyncio.new_event_loop()
+    asyncio.set_event_loop(loop)
+    yield
+    loop.close()
+
+
+BASE = {
+    "afterheat_control_mode": "pi",
+    "afterheat_setpoint": 21,
+    "afterheat_ha": {"algorithm": "x"},
+    "afterheat_model_progress_percent": 50,
+    "afterheat_valve_crack_test": {"status": "done"},
+    "afterheat_valve_seat_leak": False,
+    "afterheat_frost_lock": False,
+    "actual_afterheat": False,
+    "actual_afterheat_setpoint": 21,
+    "afterheat_lift": 3,
+    "co2": 700,
+}
+AFTERHEAT_CONTROLLER = {
+    "afterheat_control_mode", "afterheat_level", "afterheat_ha_algorithm", "afterheat_model_progress_percent",
+    "afterheat_valve_crack_test", "afterheat_valve_seat_leak", "afterheat_frost_lock", "actual_afterheat",
+    "actual_afterheat_setpoint", "afterheat_lift", "valve_crack_test_start", "valve_crack_test_stop",
+    "afterheat_model_relearn",
+}
+
+
+def everything(coordinator):
+    entities = {}
+    for module in (sensor, binary_sensor, button, select, climate):
+        entities.update(setup_platform(module, coordinator))
+    return entities
+
+
+def passive_keys(coordinator):
+    return {**setup_platform(sensor, coordinator), **setup_platform(binary_sensor, coordinator)}
+
+
+def test_unknown_detecting_yes_fault_keep_everything():
+    reference = set(everything(Coordinator(dict(BASE))))
+    assert reference >= AFTERHEAT_CONTROLLER | {"afterheat_setpoint"}
+    for value in ("detecting", "yes", "fault"):
+        state = {**BASE, "hw_afterheat": value, "hw_hac1": value if value != "yes" else "yes"}
+        assert set(everything(Coordinator(state))) >= reference
+
+
+def test_no_afterheat_hides_all_afterheat_entities():
+    plain = set(everything(Coordinator(dict(BASE))))
+    hidden = set(everything(Coordinator({**BASE, "hw_afterheat": "no"})))
+    gone = plain - hidden
+    assert {"afterheat_setpoint", "valve_crack_test_start", "valve_crack_test_stop", "afterheat_model_relearn",
+            "afterheat_valve_crack_test", "afterheat_valve_seat_leak", "afterheat_frost_lock",
+            "actual_afterheat", "actual_afterheat_setpoint", "afterheat_lift",
+            "afterheat_control_mode"} <= gone
+    assert not [key for key in hidden if key.startswith(("afterheat", "actual_afterheat", "heating_coil_"))]
+    assert "hac1_connected" not in hidden
+    assert "mode" in hidden  # other entities stay
+
+
+def test_no_hac1_only_hides_bus_entities_and_keeps_afterheat_control():
+    state = {**BASE, "hw_afterheat": "yes", "hw_afterheat_valve": "shelly", "hw_hac1": "no"}
+    keys = set(everything(Coordinator(state)))
+    assert not {"co2", "air_quality_index", "hac1_connected", "heating_coil_after_temperature",
+                "heating_coil_before_temperature", "heating_coil_air_delta", "afterheat_room_setpoint",
+                "afterheat_extract_setpoint", "afterheat_active"} & keys
+    assert {"valve_crack_test_start", "afterheat_model_relearn", "actual_afterheat", "afterheat_frost_lock"} <= keys
+    assert "afterheat_setpoint" in keys  # the thermostat (controller entity) stays
+
+
+def test_hac1_fault_keeps_bus_entities():
+    keys = set(everything(Coordinator({**BASE, "hw_hac1": "fault"})))
+    assert {"co2", "hac1_connected"} <= keys
+
+
+def test_diagnostic_sensors_only_when_fields_exist():
+    assert not {"hw_profile_text", "afterheat_shelly_firmware"} & set(setup_platform(sensor, Coordinator(dict(BASE))))
+    state = {**BASE, "hw_profile_text": "Eftervarme med Shelly-ventil", "hw_afterheat": "yes", "hw_hac1": "no",
+             "hw_water_sensors": "yes", "hw_afterheat_valve": "shelly", "afterheat_shelly_firmware": None}
+    sensors = setup_platform(sensor, Coordinator(state))
+    assert sensors["hw_profile_text"].native_value == "Eftervarme med Shelly-ventil"
+    attributes = sensors["hw_profile_text"].extra_state_attributes
+    assert attributes["hw_hac1"] == "no" and attributes["hw_afterheat_valve"] == "shelly"
+    assert sensors["afterheat_shelly_firmware"].native_value is None
+    assert sensors["afterheat_shelly_firmware"].has_data
+    assert sensors["hw_profile_text"].name == "Anlæggets udstyr"
+    assert sensors["afterheat_shelly_firmware"].name == "Shelly-ventil: firmware"
+
+
+def test_signature_is_sticky_and_detects_changes():
+    assert profile_signature({}) == (False, False)
+    assert profile_signature({"hw_afterheat": "no"}) == (True, False)
+    assert profile_signature({}, (True, True)) == (True, True)  # state gone while disconnected: no flip
+    assert profile_signature({"hw_afterheat": "yes", "hw_hac1": "detecting"}, (True, True)) == (False, False)

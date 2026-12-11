@@ -10,6 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .const import DOMAIN
 from .entity import PassiveLinkEntity
 from .controller_entity import ControllerEntity
+from .hardware import filter_entities
 from .mk2_entities import Mk2AlarmResetButton, Mk2FilterResetButton, is_direct_mk2
 
 DESCRIPTION = ButtonEntityDescription(
@@ -118,4 +119,4 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             PatchButton(coordinator, "afterheat_model_relearn", "Lær eftervarmen forfra",
                         {"afterheat_model_relearn": True}, "mdi:school-outline", EntityCategory.CONFIG),
         ])
-    async_add_entities(entities)
+    async_add_entities(filter_entities(hass, coordinator, "button", entities))

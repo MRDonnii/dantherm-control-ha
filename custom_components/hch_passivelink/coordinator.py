@@ -326,7 +326,9 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
                     translation_key=ISSUE_CONNECTION_LOST,
                 )
         hac1_connected = self.data.get("hac1_connected")
-        if not connected or hac1_connected is not False:
+        # The gateway says the plant has no HAC1 at all: nothing to be missing.
+        no_hac1 = (getattr(self, "controller_state", None) or {}).get("hw_hac1") == "no"
+        if not connected or hac1_connected is not False or no_hac1:
             self._hac1_lost_since = None
             ir.async_delete_issue(self.hass, DOMAIN, ISSUE_HAC1_DISCONNECTED)
         else:

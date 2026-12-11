@@ -28,6 +28,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN
 from .entity import parent_link, sub_model
+from .hardware import filter_entities
 from .controller_entity import (
     VALVE_INFO_KEYS,
     ControllerEntity,
@@ -201,4 +202,4 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     if coordinator.controller_client is not None:
-        async_add_entities([AfterheatClimate(coordinator)])
+        async_add_entities(filter_entities(hass, coordinator, "climate", [AfterheatClimate(coordinator)]))

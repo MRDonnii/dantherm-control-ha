@@ -4,7 +4,7 @@ import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers import device_registry as dr
@@ -14,6 +14,7 @@ from homeassistant.helpers import issue_registry as ir
 from .client import Mk2Client, PassiveLinkClient, PassiveSerialClient
 from .controller_api import ControllerApiClient
 from .device_lookup import find_entry_device
+from .hardware import profile_signature, remove_empty_afterheat_device
 from .const import (
     CONF_CONNECTION_TYPE,
     CONF_HOST,
@@ -282,7 +283,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: PassiveLinkConfigEntry) 
     entry.runtime_data = coordinator
     coordinator.task = entry.async_create_background_task(hass, client.run(), task_name)
     await coordinator.async_start_controller()
+    hardware_profile = profile_signature(getattr(coordinator, "controller_state", None) or {})
+
+    @callback
+    def _hardware_profile_changed() -> None:
+        # The gateway learned that a part is there or not: reload so the entities follow.
+        nonlocal hardware_profile
+        new = profile_signature(coordinator.controller_state, hardware_profile)
+        if new != hardware_profile:
+            hardware_profile = new
+            hass.config_entries.async_schedule_reload(entry.entry_id)
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    remove_empty_afterheat_device(hass, coordinator)
+    if getattr(coordinator, "controller_client", None) is not None:
+        entry.async_on_unload(coordinator.async_add_listener(_hardware_profile_changed))
     entry.async_on_unload(entry.add_update_listener(_async_reload_entry))
     return True
 

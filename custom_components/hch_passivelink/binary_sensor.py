@@ -8,6 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .controller_entity import ControllerEntity
 from .entity import PI_KEYS, PREHEATER_KEYS, PassiveLinkEntity, async_add_entities_when_ready
+from .hardware import filter_entities
 from .mk2_entities import drop_mk1_only
 from .smart_coordinator import describe_missing_sensors
 
@@ -163,4 +164,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         entities.append(ValveSeatLeakBinarySensor(
             coordinator, "afterheat_valve_seat_leak", "Eftervarmeventil: lækker ved lukning",
             BinarySensorDeviceClass.PROBLEM, EntityCategory.DIAGNOSTIC, "mdi:valve"))
+    entities = filter_entities(hass, coordinator, "binary_sensor", entities)
     async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)

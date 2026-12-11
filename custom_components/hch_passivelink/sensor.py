@@ -38,6 +38,7 @@ from .controller_entity import (
 )
 from .coordinator import PassiveLinkCoordinator
 from .entity import PI_KEYS, PREHEATER_KEYS, PassiveLinkEntity, async_add_entities_when_ready
+from .hardware import HW_KEYS, HW_PROFILE_KEY, filter_entities
 from .mk2_entities import Mk2AlarmSensor, Mk2OperatingHoursSensor, drop_mk1_only, is_mk2
 from .state_filter import SMOOTHING, DailyTotal, SmoothedValue
 
@@ -746,6 +747,56 @@ class ValveCrackTestSensor(ControllerEntity, SensorEntity):
         }
 
 
+class _FieldPresentSensor(ControllerEntity, SensorEntity):
+    """Diagnostic sensor created only when the gateway sends the field (its value may be null)."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def defer_until_data(self) -> bool:
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        return self.key in self.coordinator.controller_state
+
+
+class HardwareProfileSensor(_FieldPresentSensor):
+    """What the gateway found on the plant (HAC1, afterheat, water sensors, valve), in plain Danish."""
+
+    _attr_icon = "mdi:clipboard-list-outline"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, HW_PROFILE_KEY, "Anlæggets udstyr")
+
+    @property
+    def native_value(self) -> str | None:
+        value = self.controller_value
+        return value[:255] if isinstance(value, str) and value else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        state = self.coordinator.controller_state
+        attributes = {key: state.get(key) for key in HW_KEYS if key in state}
+        if "afterheat_installed" in state:
+            attributes["afterheat_installed"] = state.get("afterheat_installed")
+        return attributes
+
+
+class ShellyFirmwareSensor(_FieldPresentSensor):
+    """Firmware version of the Shelly that drives the afterheat valve."""
+
+    _attr_icon = "mdi:chip"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "afterheat_shelly_firmware", "Shelly-ventil: firmware")
+
+    @property
+    def native_value(self) -> str | None:
+        value = self.controller_value
+        return value.strip() if isinstance(value, str) and value.strip() else None
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
     entities = [
@@ -778,4 +829,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         entities.extend([AfterheatLearningSensor(coordinator), AfterheatModelStateSensor(coordinator)])
         entities.extend(AfterheatModelSensor(coordinator, *spec) for spec in AFTERHEAT_MODEL_SPECS)
         entities.extend([FrostSourceSensor(coordinator), ValveCrackTestSensor(coordinator)])
+        entities.extend([
+            HardwareProfileSensor(coordinator),
+            ShellyFirmwareSensor(coordinator),
+        ])
+    entities = filter_entities(hass, coordinator, "sensor", entities)
     async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)

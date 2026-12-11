@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0-beta.29
+Ændret af Claude AI.
+
+- **Kun det udstyr, anlægget har.** Pi'en (1.14.0-beta.29+) melder nu, hvad der sidder på anlægget. Siger den udtrykkeligt "nej" til eftervarme, oprettes ingen eftervarme-entiteter (termostat, knapper, sensorer, ventil, model, frostlås, spoletemperaturer m.m.), og de der allerede findes, fjernes fra entitetsregisteret sammen med enheden "Eftervarme". Siger den "nej" til HAC 1, skjules kun HAC 1-entiteterne (CO₂, luftkvalitet, "HAC 1 forbundet" og eftervarmens busmålinger), mens eftervarmestyringen med Shelly-ventil bliver.
+- Kun et tydeligt "nej" skjuler noget. Manglende felt (ældre Pi), "registrerer", "ja" og "fejl" lader alt stå, så en fejl altid kan ses. Ændrer meldingen sig (fx fra nej til ja), genindlæses integrationen af sig selv, så entiteterne dukker op eller forsvinder.
+- Reparationspunktet "HAC1-indeklimamodulet svarer ikke" udløses ikke, når Pi'en melder, at der ikke er noget HAC 1.
+- **Nye diagnosesensorer** "Anlæggets udstyr" (tekst fra Pi'en, med hw_*-felterne som egenskaber) og "Shelly-ventil: firmware". De oprettes kun, når Pi'en sender felterne.
+- Alarmen `hac1_lost` ("Eftervarmens styreboks (HAC 1) svarer ikke") vises som notifikation med Pi'ens egen tekst, som alle andre diagnosealarmer; HA oversætter ikke selv alarmkoder.
+
 ## 0.9.0-beta.28
 Ændret af Claude AI.
 
