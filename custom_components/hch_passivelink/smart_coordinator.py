@@ -272,7 +272,8 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
         active = {
             str(alarm["code"]): str(alarm.get("text") or alarm["code"])
             for alarm in alarms
-            if isinstance(alarm, dict) and alarm.get("code")
+            # Info alarms (e.g. exchanger frost risk, which the unit handles itself) stay on the Pi's page only.
+            if isinstance(alarm, dict) and alarm.get("code") and alarm.get("severity") != "info"
         }
         known = getattr(self, "_alarm_codes", set())
         for code in active.keys() - known:

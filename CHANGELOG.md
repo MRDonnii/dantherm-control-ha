@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-beta.31
+Ændret af Claude AI.
+- Pi'ens info-beskeder (fx frostrisiko i veksleren, som anlægget selv klarer) bliver ikke længere til en notifikation i Home Assistant. Advarsler og kritiske alarmer gør stadig. En eksisterende frostrisiko-notifikation fjernes af sig selv. Kræver gateway 1.14.0-beta.35 for frostrisikoen.
+
 ## 0.9.0-beta.30
 Ændret af Claude AI.
 
