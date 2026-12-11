@@ -141,6 +141,15 @@ class ValveSeatLeakBinarySensor(PresenceBinarySensor):
         return {"text": text[:255] if isinstance(text, str) else None}
 
 
+class ExtractFallbackBinarySensor(PresenceBinarySensor):
+    """The duct sensor is not used, T3 is used instead; the Pi's status is an attribute."""
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        status = self.coordinator.controller_state.get("extract_air_status")
+        return {"extract_air_status": status if isinstance(status, str) else None}
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
     entities = [
@@ -164,5 +173,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         entities.append(ValveSeatLeakBinarySensor(
             coordinator, "afterheat_valve_seat_leak", "Eftervarmeventil: lækker ved lukning",
             BinarySensorDeviceClass.PROBLEM, EntityCategory.DIAGNOSTIC, "mdi:valve"))
+        entities.append(ExtractFallbackBinarySensor(
+            coordinator, "extract_air_fallback", "Udsugningsføler: bruger T3 i stedet",
+            BinarySensorDeviceClass.PROBLEM, EntityCategory.DIAGNOSTIC, "mdi:thermometer-off"))
     entities = filter_entities(hass, coordinator, "binary_sensor", entities)
     async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)

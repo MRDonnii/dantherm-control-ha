@@ -222,13 +222,19 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
             return int(offset)
         return 0
 
-    def t3_offset(self) -> float:
-        """The Pi's T3 correction, so HA shows the same corrected T3 as the WebUI."""
-        offset = self.controller_state.get("duct_t3_offset_k")
-        if isinstance(offset, (int, float)) and not isinstance(offset, bool) \
-                and math.isfinite(offset) and -3.0 <= offset <= 3.0:
-            return float(offset)
-        return 0.0
+    def extract_air_override(self) -> float | None:
+        """The Pi's duct 1-Wire sensor while the Pi shows it as the extract air (else the bus T3 is used)."""
+        client = self.controller_client
+        if client is None or not getattr(client, "is_fresh", False):
+            return None
+        state = self.controller_state
+        if state.get("extract_air_temperature_source") != "onewire_extract_duct":
+            return None
+        value = state.get("extract_air_temperature")
+        if isinstance(value, (int, float)) and not isinstance(value, bool) \
+                and math.isfinite(value) and -40.0 <= value <= 60.0:
+            return float(value)
+        return None
 
     def supply_air_override(self) -> float | None:
         """The Pi's own after-coil sensor while the Pi shows it and answers (else the bus value is used).

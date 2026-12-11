@@ -10,8 +10,8 @@ from test_t3_calibration import coordinator as t3_coordinator
 from test_temperature_sync import TEMPERATURE_KEYS
 
 
-def coordinator(override=None, offset=0.0):
-    c = t3_coordinator(offset)
+def coordinator(override=None):
+    c = t3_coordinator()
     c.supply_air_override = lambda: override[0] if override else None
     return c
 
@@ -63,7 +63,7 @@ class SupplyOverrideTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_auxiliary_path_keeps_bus_values_raw(self):
         override = [23.4]
-        c = coordinator(override, offset=0.35)
+        c = coordinator(override)
         async def fetch():
             return {}
         c._auxiliary_client = SimpleNamespace(async_fetch=fetch)
@@ -73,12 +73,12 @@ class SupplyOverrideTests(unittest.IsolatedAsyncioTestCase):
         # Unrelated traffic carries the stored values: the raw ones stay the bus values.
         c.async_handle_update(dict(sample(25., 25., 1.), co2=700))
         self.assertEqual(c.data["supply_temperature_raw"], 22.1)
-        self.assertEqual(c.data["extract_temperature"], 21.35)
+        self.assertEqual(c.data["extract_temperature"], 21.)
         override.clear()
         c.async_handle_update(dict(sample(25., 25., 1.), co2=710))
         self.assertEqual(c.data["supply_temperature"], 22.1)
         self.assertEqual(c.data["heating_coil_after_temperature"], 20.5)
-        self.assertEqual(c.data["extract_temperature"], 21.35)
+        self.assertEqual(c.data["extract_temperature"], 21.)
         c.async_handle_update(dict(sample(22.4, 20.9, 2.), co2=710))
         await c._temperature_task
         self.assertEqual(c.data["supply_temperature"], 22.4)

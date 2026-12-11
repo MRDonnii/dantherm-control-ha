@@ -5,6 +5,9 @@
 
 - **Udsugningskanalens egen temperaturføler.** Nye sensorer fra Pi'en (1.14.0-beta.31+): "Udsugningskanal temperatur" (med status og alder som egenskaber), "Udsugningsluft temperatur" (med kilde som egenskab: kanalføleren eller T3), "T3 rå (anlæg)" og "T3 afvigelse forslag" (K, med samples/needed/learning som egenskaber). De to sidste er diagnose.
 - Sensorerne oprettes kun, når Pi'en sender felterne (ældre Pi giver ingen nye entiteter). Er værdien tom, vises sensoren som ukendt i stedet for at fejle.
+- **Ingen målinger korrigeres længere.** Gatewayen (1.14.0-beta.32) bruger kanalføleren som udsugningstemperatur overalt. Den eksisterende sensor for udsugningstemperatur (T3, uændret entitets-id) viser nu Pi'ens `extract_air_temperature`, når kilden er `onewire_extract_duct`, ellers anlæggets rå busværdi. Egenskaben `kilde` viser hvilken. Virkningsgrad, forskelle og alarmer bruger den samme værdi.
+- T3-tillægget (`duct_t3_offset_k`) lægges ikke længere til nogen værdi; alle tal er rå.
+- **Ny advarsel "Udsugningsføler: bruger T3 i stedet"** (fejl, diagnose) ud fra `extract_air_fallback`, med `extract_air_status` (ok/not_configured/missing/stale/range/disagree/returning/error) som egenskab. Oprettes kun, når Pi'en sender feltet.
 
 ## 0.9.0-beta.29
 Ændret af Claude AI.

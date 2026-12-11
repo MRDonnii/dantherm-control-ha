@@ -132,3 +132,20 @@ def test_duct_temperature_sensors():
     offset = sensors["duct_t3_offset_suggested_k"]
     assert offset.native_value is None and offset.has_data and offset.name == "T3 afvigelse forslag"
     assert offset.extra_state_attributes == {"samples": 5, "needed": 30, "learning": True}
+
+
+def test_extract_temperature_kilde_and_fallback_warning():
+    from hch_passivelink.coordinator import PassiveLinkCoordinator  # noqa: F401
+    assert "extract_air_fallback" not in passive_keys(Coordinator(dict(BASE)))  # older gateway: none
+    state = {**BASE, "extract_air_fallback": True, "extract_air_status": "stale"}
+    entities = passive_keys(Coordinator(state))
+    warning = entities["extract_air_fallback"]
+    assert warning.name == "Udsugningsføler: bruger T3 i stedet"
+    assert warning.is_on is True
+    assert warning.extra_state_attributes == {"extract_air_status": "stale"}
+    ok = passive_keys(Coordinator({**BASE, "extract_air_fallback": False, "extract_air_status": "ok"}))["extract_air_fallback"]
+    assert ok.is_on is False and ok.extra_state_attributes == {"extract_air_status": "ok"}
+    coordinator = Coordinator(dict(BASE))
+    coordinator.data = {"extract_temperature": 21.4, "extract_air_source": "onewire_extract_duct"}
+    t3 = passive_keys(coordinator)["extract_temperature"]
+    assert t3.extra_state_attributes == {"kilde": "onewire_extract_duct"}

@@ -442,6 +442,12 @@ class PassiveLinkSensor(PassiveLinkEntity, SensorEntity, RestoreEntity):
         return super().available or self._restored_value is not None
 
     @property
+    def extra_state_attributes(self) -> dict[str, object] | None:
+        if self.key != "extract_temperature":
+            return None
+        return {"kilde": self.coordinator.data.get("extract_air_source", "bus")}
+
+    @property
     def native_value(self):
         value = self.coordinator.data.get(self.key, self._restored_value)
         if self.key in {"afterheat_room_setpoint", "afterheat_extract_setpoint"}:

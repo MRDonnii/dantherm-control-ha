@@ -174,7 +174,7 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
                 preheater_water_delta=None,
                 preheater_activity=None,
             )
-        self._apply_t3_calibration(merged)
+        self._apply_extract_air_override(merged)
         self._apply_supply_air_override(merged)
         self._update_derived_temperatures(merged)
         self.async_set_updated_data(merged)
@@ -254,9 +254,9 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
         """CO2 calibration offset in ppm; the controller coordinator supplies it."""
         return 0
 
-    def t3_offset(self) -> float:
-        """T3 (extract air) correction in K; the controller coordinator supplies it."""
-        return 0.0
+    def extract_air_override(self) -> float | None:
+        """The extract air from the Pi's own duct 1-Wire sensor; None: use the bus T3."""
+        return None
 
     def supply_air_override(self) -> float | None:
         """The air after the afterheat coil from the Pi (own 1-Wire sensor); None: use the bus."""
@@ -281,16 +281,17 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
                 data[key] = round(float(override), 2)
         data["supply_air_source"] = "pi_onewire" if override is not None else "bus"
 
-    def _apply_t3_calibration(self, data: dict[str, object]) -> None:
-        # HAC1's T3 reads too low. The RS485 stream only carries the unit's own
-        # value, so add the correction set in HCH5 Control (duct_t3_offset_k),
-        # as the Pi does, before the efficiency, delta and alarm figures.
-        # The value passed in must be the raw one; it is kept as *_raw.
+    def _apply_extract_air_override(self, data: dict[str, object]) -> None:
+        # No measurement is corrected. While the Pi shows its duct 1-Wire sensor as
+        # the extract air (extract_air_temperature_source "onewire_extract_duct")
+        # and answers, it replaces the bus T3 everywhere; otherwise the raw bus
+        # value stays. The bus value is kept as extract_temperature_raw.
         value = data.get("extract_temperature")
         data["extract_temperature_raw"] = value
-        offset = self.t3_offset()
-        if offset and isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
-            data["extract_temperature"] = round(float(value) + offset, 2)
+        override = self.extract_air_override()
+        if override is not None:
+            data["extract_temperature"] = round(float(override), 2)
+        data["extract_air_source"] = "onewire_extract_duct" if override is not None else "bus"
 
     def _apply_co2_calibration(self, data: dict[str, object]) -> None:
         # The raw RS485 stream carries the sensor's own reading. Show the value
@@ -402,7 +403,7 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
             merged.update(filter_values(self._filter_reset_epoch, self._filter_interval_days))
             self._apply_unit_filter(merged)
         self._apply_co2_calibration(merged)
-        self._apply_t3_calibration(merged)
+        self._apply_extract_air_override(merged)
         self._apply_supply_air_override(merged)
         self._update_derived_temperatures(merged)
         self._update_filter_history_values(merged)
