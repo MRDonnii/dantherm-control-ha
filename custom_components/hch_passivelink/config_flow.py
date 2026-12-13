@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from aiohttp import ClientError
 import voluptuous as vol
 
 from homeassistant import config_entries
@@ -210,7 +211,7 @@ class PassiveLinkConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
             try:
                 await client.async_probe()
-            except (OSError, ConnectionError, asyncio.TimeoutError):
+            except (OSError, ConnectionError, asyncio.TimeoutError, ClientError):
                 errors["base"] = "invalid_auth" if client.auth_failed else "controller_cannot_connect"
             else:
                 return self.async_update_reload_and_abort(
@@ -446,7 +447,7 @@ class PassiveLinkOptionsFlow(config_entries.OptionsFlow):
                 )
                 try:
                     self._controller_state = await client.async_probe()
-                except (OSError, ConnectionError, asyncio.TimeoutError):
+                except (OSError, ConnectionError, asyncio.TimeoutError, ClientError):
                     errors["base"] = "controller_cannot_connect"
             if not errors:
                 self._controller_client = client

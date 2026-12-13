@@ -64,3 +64,22 @@ def test_buttons_post_patches():
     for key in ("valve_crack_test_start", "valve_crack_test_stop", "afterheat_model_relearn"):
         asyncio.run(buttons[key].async_press())
     assert sent == [{"afterheat_valve_crack_test": "start"}, {"afterheat_valve_crack_test": "stop"}, {"afterheat_model_relearn": True}]
+
+
+def test_crack_test_refused_and_dict_suggestion():
+    state = {
+        **STATE,
+        "afterheat_valve_crack_test": {
+            "status": "refused",
+            "step": None,
+            "reason": "For koldt udenfor",
+            "blocked_reason": "Frostsikring aktiv",
+            "suggestion": {"crack_percent": 12.0, "text": "Ventilen åbner omkring 12 %"},
+            "results": [],
+        },
+    }
+    sensors = setup_platform(sensor, Coordinator(state))
+    crack = sensors["afterheat_valve_crack_test"]
+    assert crack.native_value == "refused"
+    assert crack.extra_state_attributes["suggestion"] == "Ventilen åbner omkring 12 %"
+    assert crack.extra_state_attributes["blocked_reason"] == "Frostsikring aktiv"

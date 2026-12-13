@@ -53,7 +53,7 @@
       "air_quality_index": {"name": "Air quality", "state": {"good": "Good", "moderate": "Moderate", "poor": "Poor"}},
       "bus_frame_rate": {"name": "RS485 frames per minute"},
       "heat_recovery_status": {"name": "Heat recovery status", "state": {"good": "Good", "acceptable": "Acceptable", "low": "Low"}},
-      "heat_recovery_trend": {"name": "Heat recovery trend", "state": {"normal": "Normal", "watch": "Watch", "degraded": "Performance declining"}},
+      "heat_recovery_trend": {"name": "Heat recovery trend", "state": {"normal": "Normal", "watch": "Watch", "degraded": "Performance declining", "collecting": "Collecting data"}},
       "heat_recovery_reference": {"name": "Heat recovery reference"},
       "heat_recovery_drop": {"name": "Drop from reference"},
       "fan_control_delta": {"name": "Fan control balance"},
@@ -80,7 +80,7 @@
       "afterheat_valve_controller": {"name": "Afterheat valve control", "state": {"shelly": "Shelly controls", "starting": "Shelly taking over", "hac1": "HAC1 controls"}},
       "afterheat_control_reason": {"name": "Afterheat control"},
       "unit_frost_source": {"name": "Frost protection: source", "state": {"status": "The unit's own message", "rpm": "Fan speed"}},
-      "valve_crack_test": {"name": "Valve opening point: measurement", "state": {"idle": "Ready", "running": "Measuring", "done": "Done", "aborted": "Aborted"}}
+      "valve_crack_test": {"name": "Valve opening point: measurement", "state": {"idle": "Ready", "running": "Measuring", "done": "Done", "aborted": "Aborted", "refused": "Refused"}}
     },
     "binary_sensor": {
       "bypass_active": {"name": "Bypass active"},

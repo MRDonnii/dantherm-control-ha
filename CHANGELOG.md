@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0-beta.33
+- **Ingen reload-løkke uden eftervarme eller HAC 1:** Integrationen henter nu første tilstand fra Pi'en (med kort timeout) inden udstyrsprofilen og platformene sættes op, så anlæg uden eftervarme eller HAC 1 starter rent op uden gentagne genindlæsninger.
+- **Mindre netværkstrafik mod Pi'en:** Controller-pollen bruger nu `/api/controller/state?compact=1` og eksplicit `ClientTimeout`, hvilket sparer størstedelen af JSON-trafikken hvert 5. sekund.
+- **Ventilens åbningspunkt-sensor rettet:** Sensoren genkender nu tilstanden `refused` ("Afvist"), udtrækker forslagsteksten fra Pi'ens strukturerede `suggestion`-objekt og viser `blocked_reason` som attribut.
+- **Oprydning, trend og robusthed:** Orphan-oprydning kører nu for alle platforme (også `number`, `select` og `binary_sensor`), `PassiveLinkCoordinator` tåler manglende `controller_state` og genkender `collecting` ("Indsamler data") i `heat_recovery_trend`, `remove_empty_afterheat_device` bruger `find_entry_device`, og config flow fanger nu også `aiohttp.ClientError`.
+
 ## 0.9.0-beta.32
 Ændret af Claude AI.
 - **Varmegenvinding er nu det rigtige tal:** Med Pi'en viser hovedsensoren (før "Temperaturvirkningsgrad") hvor meget den friske luft varmes op, altså den varme der kommer tilbage i huset, og samme tal som Pi'ens side. Status "God" fra 80 %.

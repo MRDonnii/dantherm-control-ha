@@ -53,7 +53,7 @@
       "air_quality_index": {"name": "Luftkvalitet", "state": {"good": "God", "moderate": "Moderat", "poor": "Dårlig"}},
       "bus_frame_rate": {"name": "RS485-telegrammer pr. minut"},
       "heat_recovery_status": {"name": "Status for varmegenvinding", "state": {"good": "God", "acceptable": "Acceptabel", "low": "Lav"}},
-      "heat_recovery_trend": {"name": "Udvikling i varmegenvinding", "state": {"normal": "Normal", "watch": "Hold øje", "degraded": "Faldende ydelse"}},
+      "heat_recovery_trend": {"name": "Udvikling i varmegenvinding", "state": {"normal": "Normal", "watch": "Hold øje", "degraded": "Faldende ydelse", "collecting": "Indsamler data"}},
       "heat_recovery_reference": {"name": "Reference for varmegenvinding"},
       "heat_recovery_drop": {"name": "Fald fra reference"},
       "fan_control_delta": {"name": "Ventilatorbalance styring"},
@@ -80,7 +80,7 @@
       "afterheat_valve_controller": {"name": "Eftervarme ventilstyring", "state": {"shelly": "Shelly styrer", "starting": "Shelly tager over", "hac1": "HAC1 styrer"}},
       "afterheat_control_reason": {"name": "Eftervarme styring"},
       "unit_frost_source": {"name": "Frostsikring: kilde", "state": {"status": "Anlæggets egen melding", "rpm": "Blæserens omdrejninger"}},
-      "valve_crack_test": {"name": "Ventilens åbningspunkt: måling", "state": {"idle": "Klar", "running": "Måler", "done": "Færdig", "aborted": "Afbrudt"}}
+      "valve_crack_test": {"name": "Ventilens åbningspunkt: måling", "state": {"idle": "Klar", "running": "Måler", "done": "Færdig", "aborted": "Afbrudt", "refused": "Afvist"}}
     },
     "binary_sensor": {
       "bypass_active": {"name": "Bypass aktiv"},

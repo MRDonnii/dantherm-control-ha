@@ -73,7 +73,7 @@ DESCRIPTIONS = (
     Description(key="air_quality_index", translation_key="air_quality_index", device_class=SensorDeviceClass.ENUM, options=["good", "moderate", "poor"], icon="mdi:leaf"),
     Description(key="bus_frame_rate", translation_key="bus_frame_rate", native_unit_of_measurement="frames/min", state_class=SensorStateClass.MEASUREMENT, entity_category=EntityCategory.DIAGNOSTIC, icon="mdi:pulse"),
     Description(key="heat_recovery_status", translation_key="heat_recovery_status", device_class=SensorDeviceClass.ENUM, options=["good", "acceptable", "low"], icon="mdi:check-decagram-outline"),
-    Description(key="heat_recovery_trend", translation_key="heat_recovery_trend", device_class=SensorDeviceClass.ENUM, options=["normal", "watch", "degraded"], icon="mdi:chart-timeline-variant"),
+    Description(key="heat_recovery_trend", translation_key="heat_recovery_trend", device_class=SensorDeviceClass.ENUM, options=["normal", "watch", "degraded", "collecting"], icon="mdi:chart-timeline-variant"),
     Description(key="heat_recovery_reference", translation_key="heat_recovery_reference", native_unit_of_measurement=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT, entity_category=EntityCategory.DIAGNOSTIC),
     Description(key="heat_recovery_drop", translation_key="heat_recovery_drop", native_unit_of_measurement=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT, entity_category=EntityCategory.DIAGNOSTIC),
     Description(key="fan_control_delta", translation_key="fan_control_delta", native_unit_of_measurement=PERCENTAGE, state_class=SensorStateClass.MEASUREMENT, icon="mdi:fan-plus"),
@@ -677,7 +677,7 @@ class AfterheatModelStateSensor(ControllerEntity, SensorEntity):
 
 
 FROST_SOURCES = ("status", "rpm")
-CRACK_STATUSES = ("idle", "running", "done", "aborted")
+CRACK_STATUSES = ("idle", "running", "done", "aborted", "refused")
 
 
 class FrostSourceSensor(ControllerEntity, SensorEntity):
@@ -713,7 +713,7 @@ class ValveCrackTestSensor(ControllerEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = list(CRACK_STATUSES)
     _attr_translation_key = "valve_crack_test"
-    _unrecorded_attributes = frozenset({"results", "suggestion", "reason"})
+    _unrecorded_attributes = frozenset({"results", "suggestion", "reason", "blocked_reason"})
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "afterheat_valve_crack_test", "Ventilens åbningspunkt: måling")
@@ -744,11 +744,20 @@ class ValveCrackTestSensor(ControllerEntity, SensorEntity):
         results = test.get("results")
         suggestion = test.get("suggestion")
         reason = test.get("reason")
+        blocked_reason = test.get("blocked_reason")
         step = test.get("step")
+        if isinstance(suggestion, dict):
+            suggestion_text = suggestion.get("text")
+            suggestion_out = suggestion_text[:255] if isinstance(suggestion_text, str) else None
+        elif isinstance(suggestion, str):
+            suggestion_out = suggestion[:255]
+        else:
+            suggestion_out = None
         return {
             "step": step if isinstance(step, (int, float, str)) and not isinstance(step, bool) else None,
             "reason": reason[:255] if isinstance(reason, str) else None,
-            "suggestion": suggestion[:255] if isinstance(suggestion, str) else None,
+            "blocked_reason": blocked_reason[:255] if isinstance(blocked_reason, str) else None,
+            "suggestion": suggestion_out,
             "results": results[-12:] if isinstance(results, list) else None,
         }
 

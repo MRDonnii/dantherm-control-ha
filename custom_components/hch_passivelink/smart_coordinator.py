@@ -679,6 +679,15 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
         await self.age_memory.async_load()
         self.controller_client._update = self.async_handle_controller_update
         self.controller_client.on_connected = self._handle_controller_connected
+        # Seed controller_state before platforms load so hardware_profile matches on startup
+        # (prevents an infinite reload loop on installations without afterheat or HAC 1).
+        try:
+            async with asyncio.timeout(5):
+                await self.controller_client.async_get_state()
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:  # noqa: BLE001 - background loop retries if the Pi is offline
+            _LOGGER.debug("Initial Pi controller state fetch skipped: %s", error)
         self.controller_task = self.hass.async_create_background_task(
             self.controller_client.run(), "Dantherm HCH Pi controller API"
         )

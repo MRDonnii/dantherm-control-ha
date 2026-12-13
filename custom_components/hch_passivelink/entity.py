@@ -231,11 +231,19 @@ def _clean_up_orphans(entry, coordinator, pending: list) -> None:
     if memory is None or hass is None or not pending:
         return
     now = time.time()
-    if now - memory.last_orphan_check < ORPHAN_CHECK_INTERVAL_S:
+    checks = getattr(memory, "_last_orphan_checks", None)
+    if not isinstance(checks, dict):
+        checks = {}
+        memory._last_orphan_checks = checks
+    if memory.last_orphan_check == 0:
+        checks.clear()
+    group_key = id(pending)
+    if now - checks.get(group_key, 0.0) < ORPHAN_CHECK_INTERVAL_S:
         return
     controller = getattr(coordinator, "controller_client", None)
     if not (controller is not None and controller.connected and getattr(coordinator, "controller_state", None)):
         return
+    checks[group_key] = now
     memory.last_orphan_check = now
     source_missing = _duct_source_missing(coordinator)
     if hass.is_running and now - memory.created_at > 600:

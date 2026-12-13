@@ -9,6 +9,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
 from .const import DOMAIN
+from .device_lookup import find_entry_device
 from .entity import PassiveLinkEntity
 
 HW_KEYS = ("hw_afterheat", "hw_hac1", "hw_water_sensors", "hw_afterheat_valve")
@@ -79,7 +80,7 @@ def remove_empty_afterheat_device(hass: HomeAssistant, coordinator) -> None:
     if not afterheat_absent(_state(coordinator)):
         return
     devices = dr.async_get(hass)
-    device = devices.async_get_device(identifiers={(DOMAIN, AFTERHEAT_DEVICE_ID)})
+    device = find_entry_device(devices, (DOMAIN, AFTERHEAT_DEVICE_ID), coordinator.entry_id)
     if device is not None and not er.async_entries_for_device(
         er.async_get(hass), device.id, include_disabled_entities=True
     ):

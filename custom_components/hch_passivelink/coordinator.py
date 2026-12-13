@@ -208,7 +208,10 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
                 data["heat_recovery_efficiency"] = round((extract - exhaust) / span * 100, 1)
         # With a Pi controller the main value is the supply-side recovery (how much the fresh air is
         # warmed: the heat that comes back into the house), the same number the Pi's page shows.
-        pi_supply = getattr(self, "controller_state", {}).get("supply_recovery_percent")
+        controller_state = getattr(self, "controller_state", None)
+        if not isinstance(controller_state, dict):
+            controller_state = {}
+        pi_supply = controller_state.get("supply_recovery_percent")
         if isinstance(pi_supply, (int, float)) and not data.get("bypass_active") and 0 <= pi_supply <= 105:
             data["heat_recovery_efficiency"] = round(float(pi_supply), 1)
         efficiency = data.get("heat_recovery_efficiency")
@@ -219,9 +222,9 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
                 data["heat_recovery_status"] = "acceptable"
             else:
                 data["heat_recovery_status"] = "low"
-            pi_ref = self.controller_state.get("recovery_median_30d")
-            pi_drop = self.controller_state.get("recovery_trend_drop_pct")
-            pi_trend = self.controller_state.get("recovery_trend_status")
+            pi_ref = controller_state.get("recovery_median_30d")
+            pi_drop = controller_state.get("recovery_trend_drop_pct")
+            pi_trend = controller_state.get("recovery_trend_status")
             if isinstance(pi_ref, (int, float)):
                 self._efficiency_reference = float(pi_ref)
             elif self._efficiency_reference is None:
@@ -229,7 +232,7 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
             data["heat_recovery_reference"] = round(self._efficiency_reference, 1)
             drop = float(pi_drop) if isinstance(pi_drop, (int, float)) else (self._efficiency_reference - efficiency)
             data["heat_recovery_drop"] = round(max(0.0, drop), 1)
-            if pi_trend in ("normal", "watch", "degraded"):
+            if pi_trend in ("normal", "watch", "degraded", "collecting"):
                 data["heat_recovery_trend"] = pi_trend
             elif drop >= EFFICIENCY_DROP_DEGRADED:
                 data["heat_recovery_trend"] = "degraded"

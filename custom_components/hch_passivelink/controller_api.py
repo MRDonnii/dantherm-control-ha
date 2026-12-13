@@ -10,7 +10,7 @@ import logging
 import time
 from collections.abc import Callable
 
-from aiohttp import ClientError, ClientSession
+from aiohttp import ClientError, ClientSession, ClientTimeout
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -89,13 +89,15 @@ class ControllerApiClient:
             f"{self.base_url}{path}",
             headers=self.headers,
             json=payload,
-            timeout=10,
+            timeout=ClientTimeout(total=10),
         ) as response:
             try:
                 body = await response.json(content_type=None)
             except ValueError:
                 body = None
-            if response.status == 401 or (response.status == 403 and method == "GET" and path.endswith("/state")):
+            if response.status == 401 or (
+                response.status == 403 and method == "GET" and path.split("?", 1)[0].endswith("/state")
+            ):
                 # A 403 on a command can be a scope or role refusal with a fine token.
                 self._note_auth_failure()
             if response.status >= 400:
@@ -117,7 +119,7 @@ class ControllerApiClient:
                 _LOGGER.exception("Controller reauth callback failed")
 
     async def async_get_state(self) -> dict[str, object]:
-        state = await self._json("GET", "/api/controller/state")
+        state = await self._json("GET", "/api/controller/state?compact=1")
         self._mark_ok()
         self._update(state)
         return state
