@@ -4,6 +4,7 @@ from homeassistant.components.button import ButtonEntity, ButtonEntityDescriptio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -84,26 +85,28 @@ class CoolBoostButton(ControllerEntity, ButtonEntity):
         await self.async_command({"cool_boost_minutes": self.minutes})
 
 
-class PatchButton(ControllerEntity, ButtonEntity):
-    """Sends one fixed patch to the Pi's config endpoint (same path as every other setting)."""
+# Valve opening-point test and afterheat relearn stay in Dantherm's WebUI only.
+_WEBUI_ONLY_BUTTON_KEYS = (
+    "valve_crack_test_start",
+    "valve_crack_test_stop",
+    "afterheat_model_relearn",
+)
 
-    def __init__(self, coordinator, key: str, name: str, patch: dict, icon: str, category=None) -> None:
-        super().__init__(coordinator, key, name)
-        self._patch = patch
-        self._attr_icon = icon
-        self._attr_entity_category = category
 
-    @property
-    def available(self) -> bool:
-        client = getattr(self.coordinator, "controller_client", None)
-        return bool(client and client.connected)
-
-    async def async_press(self) -> None:
-        await self.async_command(dict(self._patch))
+def _remove_webui_only_buttons(hass: HomeAssistant | None) -> None:
+    """Remove previously registered entities for buttons that now live only in Dantherm's WebUI."""
+    if hass is None:
+        return
+    registry = er.async_get(hass)
+    for key in _WEBUI_ONLY_BUTTON_KEYS:
+        entity_id = registry.async_get_entity_id("button", DOMAIN, f"hch5_pi_controller_{key}")
+        if entity_id:
+            registry.async_remove(entity_id)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     coordinator = entry.runtime_data
+    _remove_webui_only_buttons(hass)
     if is_direct_mk2(coordinator):
         entities = [Mk2FilterResetButton(coordinator), Mk2AlarmResetButton(coordinator)]
     else:
@@ -111,12 +114,4 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     if coordinator.controller_client is not None:
         entities.extend(QuickBoostButton(coordinator, minutes) for minutes in (15, 30, 60, 0))
         entities.extend(CoolBoostButton(coordinator, minutes) for minutes in (30, 60, 120, 0))
-        entities.extend([
-            PatchButton(coordinator, "valve_crack_test_start", "Find ventilens åbningspunkt",
-                        {"afterheat_valve_crack_test": "start"}, "mdi:valve-open"),
-            PatchButton(coordinator, "valve_crack_test_stop", "Stop måling af åbningspunkt",
-                        {"afterheat_valve_crack_test": "stop"}, "mdi:valve-closed"),
-            PatchButton(coordinator, "afterheat_model_relearn", "Lær eftervarmen forfra",
-                        {"afterheat_model_relearn": True}, "mdi:school-outline", EntityCategory.CONFIG),
-        ])
     async_add_entities(filter_entities(hass, coordinator, "button", entities))

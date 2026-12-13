@@ -52,18 +52,11 @@ def test_older_gateway_creates_nothing():
     assert "afterheat_valve_seat_leak" not in setup_platform(binary_sensor, coordinator)
 
 
-def test_buttons_post_patches():
+def test_webui_only_buttons_are_not_created_in_ha():
     coordinator = Coordinator(STATE)
-    sent = []
-
-    async def command(patch):
-        sent.append(patch)
-
-    coordinator.async_controller_command = command
     buttons = setup_platform(button, coordinator)
     for key in ("valve_crack_test_start", "valve_crack_test_stop", "afterheat_model_relearn"):
-        asyncio.run(buttons[key].async_press())
-    assert sent == [{"afterheat_valve_crack_test": "start"}, {"afterheat_valve_crack_test": "stop"}, {"afterheat_model_relearn": True}]
+        assert key not in buttons
 
 
 def test_crack_test_refused_and_dict_suggestion():

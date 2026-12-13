@@ -17,7 +17,7 @@ HW_PROFILE_KEY = "hw_profile_text"
 AFTERHEAT_DEVICE_ID = "hch5_mk1_hac1_afterheat"
 
 # Besides everything whose key starts with "afterheat" / "actual_afterheat" / "heating_coil_".
-_AFTERHEAT_EXTRA = frozenset({"valve_crack_test_start", "valve_crack_test_stop", "hac1_connected"})
+_AFTERHEAT_EXTRA = frozenset({"hac1_connected"})
 _AFTERHEAT_PREFIXES = ("afterheat", "actual_afterheat", "heating_coil_")
 # Values only the HAC1 bus module carries (parser entities).
 _HAC1_ONLY = frozenset({"co2", "air_quality_index", "hac1_connected"})

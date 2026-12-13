@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.0-beta.34
+- **Ventilens åbningspunkt-måling og "Lær forfra" styres kun i Dantherms WebUI:** De tre admin-knapper (*Find ventilens åbningspunkt*, *Stop måling af åbningspunkt* og *Lær eftervarmen forfra*) er fjernet fra Home Assistant og ryddes automatisk op fra entitetsregisteret. Statussensorerne vises stadig i Home Assistant.
+
 ## 0.9.0-beta.33
 - **Ingen reload-løkke uden eftervarme eller HAC 1:** Integrationen henter nu første tilstand fra Pi'en (med kort timeout) inden udstyrsprofilen og platformene sættes op, så anlæg uden eftervarme eller HAC 1 starter rent op uden gentagne genindlæsninger.
 - **Mindre netværkstrafik mod Pi'en:** Controller-pollen bruger nu `/api/controller/state?compact=1` og eksplicit `ClientTimeout`, hvilket sparer størstedelen af JSON-trafikken hvert 5. sekund.

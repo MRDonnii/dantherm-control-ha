@@ -41,8 +41,7 @@ BASE = {
 AFTERHEAT_CONTROLLER = {
     "afterheat_control_mode", "afterheat_level", "afterheat_ha_algorithm", "afterheat_model_progress_percent",
     "afterheat_valve_crack_test", "afterheat_valve_seat_leak", "afterheat_frost_lock", "actual_afterheat",
-    "actual_afterheat_setpoint", "afterheat_lift", "valve_crack_test_start", "valve_crack_test_stop",
-    "afterheat_model_relearn",
+    "actual_afterheat_setpoint", "afterheat_lift",
 }
 
 
@@ -69,7 +68,7 @@ def test_no_afterheat_hides_all_afterheat_entities():
     plain = set(everything(Coordinator(dict(BASE))))
     hidden = set(everything(Coordinator({**BASE, "hw_afterheat": "no"})))
     gone = plain - hidden
-    assert {"afterheat_setpoint", "valve_crack_test_start", "valve_crack_test_stop", "afterheat_model_relearn",
+    assert {"afterheat_setpoint",
             "afterheat_valve_crack_test", "afterheat_valve_seat_leak", "afterheat_frost_lock",
             "actual_afterheat", "actual_afterheat_setpoint", "afterheat_lift",
             "afterheat_control_mode"} <= gone
@@ -84,7 +83,7 @@ def test_no_hac1_only_hides_bus_entities_and_keeps_afterheat_control():
     assert not {"co2", "air_quality_index", "hac1_connected", "heating_coil_after_temperature",
                 "heating_coil_before_temperature", "heating_coil_air_delta", "afterheat_room_setpoint",
                 "afterheat_extract_setpoint", "afterheat_active"} & keys
-    assert {"valve_crack_test_start", "afterheat_model_relearn", "actual_afterheat", "afterheat_frost_lock"} <= keys
+    assert {"afterheat_valve_crack_test", "actual_afterheat", "afterheat_frost_lock"} <= keys
     assert "afterheat_setpoint" in keys  # the thermostat (controller entity) stays
 
 
