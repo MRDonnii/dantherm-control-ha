@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0-beta.35
+- **Trykmåler inde/ude og styret overtryk:** Har Pi'en en trykmåler på I2C (kræver HCH5 Control 1.14.0-beta.42), kommer tre nye enheder på controller-enheden, så snart den første måling er der:
+  - **Trykforskel inde/ude** (Pa, 1 minuts middel, plus = overtryk i huset). Egenskaberne viser 10-sekunders-middel, målerens temperatur, måler og status.
+  - **Styret overtryk** (til/fra, slået fra fra start): holder et lille overtryk, mens pejsefunktionen kører. Egenskaberne viser med almindelige ord, hvad den gør lige nu, luften ind i procent og tid tilbage.
+  - **Overtryk mål** (1–5 Pa i trin på 0,5).
+  Uden måler (eller med en ældre Pi) kommer de ikke.
+
+Ændret af Claude AI.
+
 ## 0.9.0-beta.34
 - **Ventilens åbningspunkt-måling og "Lær forfra" styres kun i Dantherms WebUI:** De tre admin-knapper (*Find ventilens åbningspunkt*, *Stop måling af åbningspunkt* og *Lær eftervarmen forfra*) er fjernet fra Home Assistant og ryddes automatisk op fra entitetsregisteret. Statussensorerne vises stadig i Home Assistant.
 

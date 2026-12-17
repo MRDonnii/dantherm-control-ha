@@ -9,7 +9,7 @@ from homeassistant.const import PERCENTAGE, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .controller_entity import ControllerEntity
+from .controller_entity import ControllerEntity, has_pressure_meter
 from .entity import async_add_entities_when_ready
 
 
@@ -76,6 +76,25 @@ class ControllerNumber(ControllerEntity, NumberEntity):
         if self._attr_native_step >= 1:
             value = int(round(value))
         await self.async_command({self.key: value})
+
+
+class OverpressureTargetNumber(ControllerNumber):
+    """Target of the controlled overpressure, 1-5 Pa (HCH5 Control 1.14.0-beta.42+).
+
+    Created only when the Pi has a pressure meter with a value.
+    """
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, NumberSpec(
+            "overpressure_target_pa", "Overtryk mål", 1, 5, 0.5, "Pa", "mdi:gauge"))
+
+    @property
+    def defer_until_data(self) -> bool:
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        return self.key in self.coordinator.controller_state and has_pressure_meter(self.coordinator.controller_state)
 
 
 # Dantherm commissioning (HCH5 Control 1.4.0+, four steps): key, name, min, max.
@@ -181,4 +200,5 @@ async def async_setup_entry(
         for kind in ("extract", "supply")
     )
     entities.extend(FanSettingNumber(coordinator, *spec) for spec in FAN_SETTINGS)
+    entities.append(OverpressureTargetNumber(coordinator))
     async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)

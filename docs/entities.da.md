@@ -66,6 +66,17 @@ Dantherm-anlægget.
 | Model, kernel-version | Statisk hardware-/OS-identifikation, deaktiveret som standard. |
 | Underspænding, neddroslet, frekvensbegrænset, blød temperaturgrænse (nu / siden opstart) | `vcgencmd get_throttled`-bitmasken. "Nu" er den aktuelle tilstand; "siden opstart" forbliver sand indtil næste genstart, selv efter tilstanden er normaliseret igen. |
 
+## Trykmåler inde/ude (Pi-controlleren)
+
+Kun til stede, når Pi'en har en trykmåler på I2C og har målt (HCH5 Control
+1.14.0-beta.42 eller nyere). Ligger på controller-enheden.
+
+| Entitet | Betydning og kilde |
+| --- | --- |
+| Trykforskel inde/ude | Trykket inde minus ude i Pa, middel over 1 minut. Plus er overtryk i huset. Egenskaber: middel over 10 sekunder, målerens temperatur, måler og status. |
+| Styret overtryk | Til/fra (fra som standard). Mens pejsefunktionen kører, skruer Pi'en langsomt for luften ind, så trykket holder målet. Egenskaber: om den kører nu, status i almindelige ord, luften ind i procent og tid tilbage. |
+| Overtryk mål | Målet for styret overtryk, 1–5 Pa. |
+
 ## Drift og rådiagnostik
 
 HAC1-forbindelse, RS485-bustrafik og telegrammer pr. minut er
