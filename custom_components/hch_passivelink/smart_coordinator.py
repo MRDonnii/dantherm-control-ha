@@ -28,6 +28,7 @@ from .const import (
     DEFAULT_TODAY_HIGH_ENTITY,
     DOMAIN,
     ROOM_SENSOR_KEYS,
+    HUMIDITY_OVERSHOOT_PCT,
     ROOM_SENSOR_RANGES,
 )
 from .forecast_source import forecast_signals, resolve_entity, water_signals
@@ -118,6 +119,8 @@ def room_readings(
         except (TypeError, ValueError):
             missing[kind] = str(entity_id)
             continue
+        if kind == "humidity" and maximum < value <= maximum + HUMIDITY_OVERSHOOT_PCT:
+            value = maximum  # fog: a reading just over 100 % means saturated air
         # The Pi rejects the whole message on one out-of-range value.
         if not minimum <= value <= maximum:
             missing[kind] = str(entity_id)

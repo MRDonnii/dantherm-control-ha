@@ -51,6 +51,16 @@ def test_out_of_range_values_are_skipped_not_sent():
 
 
 
+def test_humidity_just_over_100_is_sent_as_100():
+    # DMI reads 100.5 % in fog; dropping it made outdoor humidity "missing".
+    rooms = _payload(
+        [{"name": "Udeluft", "humidity": "sensor.rh"}, {"name": "Stue", "humidity": "sensor.bad"}],
+        {"sensor.rh": "100.5", "sensor.bad": "130"},
+    )
+    assert rooms["Udeluft"]["humidity"] == 100
+    assert "Stue" not in rooms
+
+
 def test_temperature_age_is_sent_and_presence_is_not():
     from datetime import timedelta
 

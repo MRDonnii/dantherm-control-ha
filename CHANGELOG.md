@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.0-beta.35
+- **Udeluftens fugt forsvinder ikke længere i tåge:** Fugtmålere (også DMI) viser tit lidt over 100 % i tåge. Den slags målinger (op til 105 %) sendes nu som 100 % i stedet for at blive smidt væk, så Pi'en ikke melder fugtføleren som manglende.
+
 ## 0.9.0-beta.34
 - **Ventilens åbningspunkt-måling og "Lær forfra" styres kun i Dantherms WebUI:** De tre admin-knapper (*Find ventilens åbningspunkt*, *Stop måling af åbningspunkt* og *Lær eftervarmen forfra*) er fjernet fra Home Assistant og ryddes automatisk op fra entitetsregisteret. Statussensorerne vises stadig i Home Assistant.
 

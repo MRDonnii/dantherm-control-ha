@@ -78,6 +78,9 @@ ROOM_SENSOR_RANGES = {
     "pm25": (0.0, 1000.0),
 }
 ROOM_SENSOR_KEYS = tuple(ROOM_SENSOR_RANGES)
+# In fog many humidity sensors (DMI included) read a little over 100 %.
+# Up to this much over is sent as 100 % instead of being dropped.
+HUMIDITY_OVERSHOOT_PCT = 5.0
 
 # Legacy fixed slots are kept only for migration/backwards compatibility.
 ROOM_SLOT_COUNT = 8
