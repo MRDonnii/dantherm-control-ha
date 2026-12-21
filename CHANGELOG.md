@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0-beta.36
+- **Trykmåler inde/ude og styret overtryk:** Har Pi'en en trykmåler på I2C (kræver HCH5 Control 1.14.0-beta.45), kommer tre nye enheder på controller-enheden, så snart den første måling er der:
+  - **Trykforskel inde/ude** (Pa, 1 minuts middel, plus = overtryk i huset). Egenskaberne viser 10-sekunders-middel, målerens temperatur, måler og status.
+  - **Styret overtryk** (til/fra, slået fra fra start): holder et lille overtryk, mens pejsefunktionen kører. Egenskaberne viser med almindelige ord, hvad den gør lige nu, luften ind i procent og tid tilbage.
+  - **Overtryk mål** (1–5 Pa i trin på 0,5).
+  Uden måler (eller med en ældre Pi) kommer de ikke.
+
 ## 0.9.0-beta.35
 - **Udeluftens fugt forsvinder ikke længere i tåge:** Fugtmålere (også DMI) viser tit lidt over 100 % i tåge. Den slags målinger (op til 105 %) sendes nu som 100 % i stedet for at blive smidt væk, så Pi'en ikke melder fugtføleren som manglende.
 

@@ -14,6 +14,16 @@ from .controller_api import ControllerRejectedError
 from .entity import OPTIONAL_CONTROLLER_KEYS, parent_link
 
 
+def has_pressure_meter(state: dict) -> bool:
+    """The Pi has a pressure meter indoor/outdoor on I2C with a value (HCH5 Control 1.14.0-beta.42+).
+
+    The pressure sensor, the controlled overpressure switch and its target are created
+    only then; without a meter the Pi reports no value and they never appear.
+    """
+    value = state.get("house_pressure_pa")
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
 class ControllerEntity(CoordinatorEntity):
     """Entity backed by controller state while the Pi remains source of truth."""
 

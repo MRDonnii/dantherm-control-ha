@@ -7,7 +7,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .controller_entity import ControllerEntity
+from .controller_entity import ControllerEntity, has_pressure_meter
+from .entity import async_add_entities_when_ready
 from .mk2_entities import Mk2BypassSwitch, is_direct_mk2
 
 
@@ -179,6 +180,49 @@ class DryReleaseStepsSwitch(ControllerEntity, SwitchEntity):
         await self.async_command({"dry_release_steps_enabled": False})
 
 
+class OverpressureSwitch(ControllerEntity, SwitchEntity):
+    """Controlled overpressure while the fireplace mode runs (HCH5 Control 1.14.0-beta.42+).
+
+    Off by default. Created only when the Pi has a pressure meter with a value.
+    """
+
+    _attr_icon = "mdi:home-export-outline"
+    _unrecorded_attributes = frozenset({"status", "indblaesning_pct", "tid_tilbage_s"})
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "overpressure_enabled", "Styret overtryk")
+
+    @property
+    def is_on(self) -> bool:
+        return self.controller_value is True
+
+    @property
+    def defer_until_data(self) -> bool:
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        return self.key in self.coordinator.controller_state and has_pressure_meter(self.coordinator.controller_state)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        state = self.coordinator.controller_state
+        return {
+            "aktiv_nu": state.get("overpressure_active"),
+            "status": state.get("overpressure_text"),
+            "status_kode": state.get("overpressure_status"),
+            "indblaesning_pct": state.get("overpressure_supply_percent"),
+            "tid_tilbage_s": state.get("overpressure_remaining_seconds"),
+            "maks_minutter": state.get("overpressure_max_minutes"),
+        }
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.async_command({"overpressure_enabled": True})
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self.async_command({"overpressure_enabled": False})
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -189,3 +233,5 @@ async def async_setup_entry(
         # The fireplace switch is retired: the Pejsetid select (Fra/15/30 min) is
         # the canonical control, so only the cooling switch is set up here.
         async_add_entities([CoolingSwitch(coordinator), VacationSwitch(coordinator), FireplaceSignalSwitch(coordinator), BalanceSwitch(coordinator), DryReleaseStepsSwitch(coordinator)])
+        # Only with a pressure meter on the Pi: created when its first value arrives.
+        async_add_entities_when_ready(entry, coordinator, async_add_entities, [OverpressureSwitch(coordinator)])

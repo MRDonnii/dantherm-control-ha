@@ -9,6 +9,7 @@ from homeassistant.const import (
     UnitOfElectricPotential,
     UnitOfEnergy,
     UnitOfPower,
+    UnitOfPressure,
     UnitOfTemperature,
     UnitOfTime,
 )
@@ -35,6 +36,7 @@ from .controller_entity import (
     afterheat_valve_info,
     afterheat_valve_percent,
     has_afterheat_valve,
+    has_pressure_meter,
 )
 from .coordinator import PassiveLinkCoordinator
 from .entity import PI_KEYS, PREHEATER_KEYS, PassiveLinkEntity, async_add_entities_when_ready
@@ -646,6 +648,56 @@ class AfterheatLearningSensor(ControllerEntity, SensorEntity):
         return self.native_value is not None
 
 
+class HousePressureSensor(ControllerEntity, SensorEntity):
+    """Pressure indoor minus outdoor from the Pi's pressure meter (HCH5 Control 1.14.0-beta.42+).
+
+    The state is the 1-minute mean in Pa; positive is overpressure in the house. The
+    10-second mean, the meter's temperature and its status are attributes. Created only
+    when the Pi reports a value (no meter: no entity).
+    """
+
+    _attr_device_class = SensorDeviceClass.PRESSURE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_native_unit_of_measurement = UnitOfPressure.PA
+    _attr_suggested_display_precision = 1
+    _attr_icon = "mdi:home-import-outline"
+    # Change on every poll: kept out of the database.
+    _unrecorded_attributes = frozenset({"middel_10s_pa", "maaler_temperatur", "alder_s"})
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "house_pressure_pa", "Trykforskel inde/ude")
+
+    @property
+    def native_value(self) -> float | None:
+        value = _number(self.controller_value)
+        return round(value, 2) if value is not None else None
+
+    @property
+    def available(self) -> bool:
+        client = getattr(self.coordinator, "controller_client", None)
+        return bool(client and client.connected and self.native_value is not None)
+
+    @property
+    def defer_until_data(self) -> bool:
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        return has_pressure_meter(self.coordinator.controller_state)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        state = self.coordinator.controller_state
+        return {
+            "middel_10s_pa": state.get("house_pressure_10s_pa"),
+            "maaler_temperatur": state.get("house_pressure_temperature"),
+            "maaler": state.get("house_pressure_sensor"),
+            "maaler_status": state.get("house_pressure_status"),
+            "vendt_om": state.get("house_pressure_inverted"),
+            "alder_s": state.get("house_pressure_age_seconds"),
+        }
+
+
 class AfterheatModelStateSensor(ControllerEntity, SensorEntity):
     """The afterheat model: learning, uncertain or ready."""
 
@@ -887,6 +939,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         entities.extend([AfterheatLearningSensor(coordinator), AfterheatModelStateSensor(coordinator)])
         entities.extend(AfterheatModelSensor(coordinator, *spec) for spec in AFTERHEAT_MODEL_SPECS)
         entities.extend([FrostSourceSensor(coordinator), ValveCrackTestSensor(coordinator)])
+        entities.append(HousePressureSensor(coordinator))
         entities.extend([
             HardwareProfileSensor(coordinator),
             ShellyFirmwareSensor(coordinator),
