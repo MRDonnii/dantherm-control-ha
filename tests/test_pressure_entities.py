@@ -91,11 +91,22 @@ def test_pressure_sensor():
     entity = HousePressureSensor(Coordinator(METER))
     assert entity.available and entity.native_value == 2.87
     assert entity.device_class == SensorDeviceClass.PRESSURE and entity.state_class == SensorStateClass.MEASUREMENT
-    assert entity.native_unit_of_measurement == "Pa" and entity.suggested_display_precision == 1
+    assert entity.native_unit_of_measurement == "Pa" and entity.suggested_display_precision == 2
     assert entity.unique_id == "hch5_pi_controller_house_pressure_pa"
     attributes = entity.extra_state_attributes
     assert attributes["middel_10s_pa"] == 3.12 and attributes["maaler_temperatur"] == 21.4
     assert attributes["maaler"] == "SDP8xx på 0x25 (±125 Pa)"
+    assert "kompenseret" not in attributes
+    entity.coordinator.controller_state.update({
+        "house_pressure_compensated": True,
+        "house_pressure_raw_pa": 3.07,
+        "house_pressure_stack_offset_pa": 0.2,
+        "house_pressure_stack_height_m": 0.25,
+        "house_pressure_zero_offset_pa": 0.0,
+    })
+    comp_attrs = entity.extra_state_attributes
+    assert comp_attrs["kompenseret"] is True
+    assert comp_attrs["ra_maaling_pa"] == 3.07 and comp_attrs["skorstenseffekt_pa"] == 0.2
     entity.coordinator.controller_state["house_pressure_pa"] = None
     assert not entity.available  # the meter stopped answering
 

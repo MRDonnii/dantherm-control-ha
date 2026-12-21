@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.0-beta.38
+- **Skorstenseffekt- og nulpunktskompensation på hustryk-sensoren:** `Trykforskel inde/ude` vises nu med 2 decimaler (`−0,04 Pa`) og udstiller attributterne `kompenseret`, `ra_maaling_pa`, `skorstenseffekt_pa`, `skorstenshoejde_m` og `nulpunkt_offset_pa`, når kompensation er slået til på Pi'en (HCH5 Control `1.14.0-beta.49+`).
+
 ## 0.9.0-beta.37
 - **Filter- og balancevagt på hustrykket:** Ny diagnosesensor **Hustryk: filtertrend** (oprettes når Pi'en har trykmåler på 1.14.0-beta.47+) med 7-dages snit, udgangspunkt og afvigelse i Pa.
 - **Sommer-natkøling & Elpris-dæmpning:** Nye kontakter (**Sommer-natkøling**, **Elpris-dæmpning**) og statussensorer (**Sommer-natkøling aktiv**, **Elpris-dæmpning aktiv**) med direkte styring mod Pi'en.

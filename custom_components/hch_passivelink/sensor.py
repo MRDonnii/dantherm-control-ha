@@ -659,10 +659,12 @@ class HousePressureSensor(ControllerEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.PRESSURE
     _attr_state_class = SensorStateClass.MEASUREMENT
     _attr_native_unit_of_measurement = UnitOfPressure.PA
-    _attr_suggested_display_precision = 1
+    _attr_suggested_display_precision = 2
     _attr_icon = "mdi:home-import-outline"
     # Change on every poll: kept out of the database.
-    _unrecorded_attributes = frozenset({"middel_10s_pa", "maaler_temperatur", "alder_s"})
+    _unrecorded_attributes = frozenset({
+        "middel_10s_pa", "maaler_temperatur", "alder_s", "ra_maaling_pa", "skorstenseffekt_pa",
+    })
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "house_pressure_pa", "Trykforskel inde/ude")
@@ -688,7 +690,7 @@ class HousePressureSensor(ControllerEntity, SensorEntity):
     @property
     def extra_state_attributes(self) -> dict[str, object]:
         state = self.coordinator.controller_state
-        return {
+        attrs: dict[str, object] = {
             "middel_10s_pa": state.get("house_pressure_10s_pa"),
             "maaler_temperatur": state.get("house_pressure_temperature"),
             "maaler": state.get("house_pressure_sensor"),
@@ -696,6 +698,15 @@ class HousePressureSensor(ControllerEntity, SensorEntity):
             "vendt_om": state.get("house_pressure_inverted"),
             "alder_s": state.get("house_pressure_age_seconds"),
         }
+        if state.get("house_pressure_compensated") is True:
+            attrs.update({
+                "kompenseret": True,
+                "ra_maaling_pa": state.get("house_pressure_raw_pa"),
+                "skorstenseffekt_pa": state.get("house_pressure_stack_offset_pa"),
+                "skorstenshoejde_m": state.get("house_pressure_stack_height_m"),
+                "nulpunkt_offset_pa": state.get("house_pressure_zero_offset_pa"),
+            })
+        return attrs
 
 
 class HousePressureTrendSensor(ControllerEntity, SensorEntity):
