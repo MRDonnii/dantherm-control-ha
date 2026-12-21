@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-beta.37
+- **Filter- og balancevagt på hustrykket:** Ny diagnosesensor **Hustryk: filtertrend** (oprettes når Pi'en har trykmåler på 1.14.0-beta.47+) med 7-dages snit, udgangspunkt og afvigelse i Pa.
+- **Sommer-natkøling & Elpris-dæmpning:** Nye kontakter (**Sommer-natkøling**, **Elpris-dæmpning**) og statussensorer (**Sommer-natkøling aktiv**, **Elpris-dæmpning aktiv**) med direkte styring mod Pi'en.
+
 ## 0.9.0-beta.36
 - **Trykmåler inde/ude og styret overtryk:** Har Pi'en en trykmåler på I2C (kræver HCH5 Control 1.14.0-beta.45), kommer tre nye enheder på controller-enheden, så snart den første måling er der:
   - **Trykforskel inde/ude** (Pa, 1 minuts middel, plus = overtryk i huset). Egenskaberne viser 10-sekunders-middel, målerens temperatur, måler og status.

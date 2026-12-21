@@ -223,6 +223,81 @@ class OverpressureSwitch(ControllerEntity, SwitchEntity):
         await self.async_command({"overpressure_enabled": False})
 
 
+class NightCoolingSwitch(ControllerEntity, SwitchEntity):
+    """Proactive summer night cooling based on weather forecast (HCH5 Control 1.14.0-beta.47+)."""
+
+    _attr_icon = "mdi:weather-night"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "night_cool_enabled", "Sommer-natkøling")
+
+    @property
+    def is_on(self) -> bool | None:
+        return _bool(self.controller_value)
+
+    @property
+    def defer_until_data(self) -> bool:
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        return self.key in self.coordinator.controller_state
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        state = self.coordinator.controller_state
+        return {
+            "aktiv_nu": state.get("night_cool_active"),
+            "status": state.get("night_cool_reason"),
+            "prognose_maks_c": state.get("forecast_high_c"),
+            "saesonsnit_c": state.get("night_cool_season_mean_c"),
+        }
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.async_command({"night_cool_enabled": True})
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self.async_command({"night_cool_enabled": False})
+
+
+class PeakPriceLimitSwitch(ControllerEntity, SwitchEntity):
+    """Soft fan cap during expensive electricity hours / peak window (HCH5 Control 1.14.0-beta.47+)."""
+
+    _attr_icon = "mdi:flash-outline"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "peak_price_limit_enabled", "Elpris-dæmpning")
+
+    @property
+    def is_on(self) -> bool | None:
+        return _bool(self.controller_value)
+
+    @property
+    def defer_until_data(self) -> bool:
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        return self.key in self.coordinator.controller_state
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        state = self.coordinator.controller_state
+        return {
+            "aktiv_nu": state.get("peak_price_limit_active"),
+            "status": state.get("peak_price_limit_text"),
+            "maks_trin": state.get("peak_price_max_level"),
+            "prisgraense_kr_kwh": state.get("peak_price_threshold_dkk"),
+            "aktuel_elpris_kr_kwh": state.get("electricity_price_dkk_kwh"),
+        }
+
+    async def async_turn_on(self, **kwargs) -> None:
+        await self.async_command({"peak_price_limit_enabled": True})
+
+    async def async_turn_off(self, **kwargs) -> None:
+        await self.async_command({"peak_price_limit_enabled": False})
+
+
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -233,5 +308,9 @@ async def async_setup_entry(
         # The fireplace switch is retired: the Pejsetid select (Fra/15/30 min) is
         # the canonical control, so only the cooling switch is set up here.
         async_add_entities([CoolingSwitch(coordinator), VacationSwitch(coordinator), FireplaceSignalSwitch(coordinator), BalanceSwitch(coordinator), DryReleaseStepsSwitch(coordinator)])
-        # Only with a pressure meter on the Pi: created when its first value arrives.
-        async_add_entities_when_ready(entry, coordinator, async_add_entities, [OverpressureSwitch(coordinator)])
+        # Created lazily when the Pi exposes the corresponding capability/keys.
+        async_add_entities_when_ready(entry, coordinator, async_add_entities, [
+            OverpressureSwitch(coordinator),
+            NightCoolingSwitch(coordinator),
+            PeakPriceLimitSwitch(coordinator),
+        ])

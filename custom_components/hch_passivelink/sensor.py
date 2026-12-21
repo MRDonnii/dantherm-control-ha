@@ -698,6 +698,53 @@ class HousePressureSensor(ControllerEntity, SensorEntity):
         }
 
 
+class HousePressureTrendSensor(ControllerEntity, SensorEntity):
+    """Filter/balance drift watch from the Pi's I2C house-pressure history (1.14.0-beta.47+)."""
+
+    _attr_icon = "mdi:air-filter"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    _LABELS = {
+        "collecting": "Indsamler data",
+        "ok": "Stabil",
+        "watch": "Hold øje",
+        "supply_clogging": "Indblæsningsfilter sætter sig",
+        "extract_clogging": "Udsugningsfilter sætter sig",
+    }
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "pressure_trend_status", "Hustryk: filtertrend")
+
+    @property
+    def native_value(self) -> str | None:
+        raw = self.controller_value
+        if not isinstance(raw, str) or not raw:
+            return None
+        return self._LABELS.get(raw, raw)
+
+    @property
+    def defer_until_data(self) -> bool:
+        return True
+
+    @property
+    def has_data(self) -> bool:
+        state = self.coordinator.controller_state
+        return isinstance(state.get("pressure_trend_status"), str) and has_pressure_meter(state)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        state = self.coordinator.controller_state
+        return {
+            "status_kode": state.get("pressure_trend_status"),
+            "afvigelse_pa": state.get("pressure_trend_drift_pa"),
+            "aktuel_7d_pa": state.get("pressure_trend_current_pa"),
+            "udgangspunkt_pa": state.get("pressure_trend_baseline_pa"),
+            "udgangspunkt_kilde": state.get("pressure_trend_baseline_source"),
+            "maalinger": state.get("pressure_trend_samples"),
+            "tekst": state.get("pressure_trend_text"),
+        }
+
+
 class AfterheatModelStateSensor(ControllerEntity, SensorEntity):
     """The afterheat model: learning, uncertain or ready."""
 
@@ -940,6 +987,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         entities.extend(AfterheatModelSensor(coordinator, *spec) for spec in AFTERHEAT_MODEL_SPECS)
         entities.extend([FrostSourceSensor(coordinator), ValveCrackTestSensor(coordinator)])
         entities.append(HousePressureSensor(coordinator))
+        entities.append(HousePressureTrendSensor(coordinator))
         entities.extend([
             HardwareProfileSensor(coordinator),
             ShellyFirmwareSensor(coordinator),

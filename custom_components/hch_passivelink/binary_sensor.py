@@ -176,5 +176,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         entities.append(ExtractFallbackBinarySensor(
             coordinator, "extract_air_fallback", "Udsugningsføler: bruger T3 i stedet",
             BinarySensorDeviceClass.PROBLEM, EntityCategory.DIAGNOSTIC, "mdi:thermometer-off"))
+        entities.append(PresenceBinarySensor(
+            coordinator, "night_cool_active", "Sommer-natkøling aktiv",
+            BinarySensorDeviceClass.RUNNING, None, "mdi:weather-night"))
+        entities.append(PresenceBinarySensor(
+            coordinator, "peak_price_limit_active", "Elpris-dæmpning aktiv",
+            BinarySensorDeviceClass.RUNNING, None, "mdi:flash-outline"))
     entities = filter_entities(hass, coordinator, "binary_sensor", entities)
     async_add_entities_when_ready(entry, coordinator, async_add_entities, entities)
