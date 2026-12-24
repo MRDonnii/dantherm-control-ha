@@ -100,3 +100,19 @@ def test_controller_rpm_sensor_is_smoothed():
     assert entity.native_value == 958
     coordinator.controller_state = {"actual_fan_supply_rpm": 962}
     assert entity.native_value == 958
+
+
+def test_heat_counter_preserves_precision_and_resets():
+    from hch_passivelink.state_filter import HeatCounter
+    c = HeatCounter()
+    assert c.value(23.001, 58) == 23.001
+    assert c.value(23.003, 59) == 23.001
+    assert c.value(23.004, 60) == 23.004
+    assert c.value(0.0, 61) == 0
+    assert c.value(None, 62) is None
+    assert c.value(0.003, 63) == 0.003
+
+
+def test_small_co2_jitter_but_fast_response_to_jump():
+    f = SmoothedValue(SMOOTHING["co2"])
+    assert [f.value({}, x, i) for i, x in enumerate([479, 481, 479, 481, 510])] == [479, 479, 479, 479, 510]

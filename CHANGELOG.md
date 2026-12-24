@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0-beta.39
+- Sommer-natkøling og elpris-dæmpning indlæses igen efter genstart af Home Assistant.
+- HCH5 MK1 viser fugt fra register 4 uden korrektion med afkasttemperaturen. Tjek grænser i egne fugtautomationer.
+- Mindre udsving på anlæggets CO₂-visning dæmpes. De to løbende varmetællere viser seneste præcise værdi én gang i minuttet og reagerer straks på nulstilling. Styringen bruger fortsat de originale målinger.
+
 ## 0.9.0-beta.38
 - **Skorstenseffekt- og nulpunktskompensation på hustryk-sensoren:** `Trykforskel inde/ude` vises nu med 2 decimaler (`−0,04 Pa`) og udstiller attributterne `kompenseret`, `ra_maaling_pa`, `skorstenseffekt_pa`, `skorstenshoejde_m` og `nulpunkt_offset_pa`, når kompensation er slået til på Pi'en (HCH5 Control `1.14.0-beta.49+`).
 

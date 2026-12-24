@@ -42,7 +42,7 @@ from .coordinator import PassiveLinkCoordinator
 from .entity import PI_KEYS, PREHEATER_KEYS, PassiveLinkEntity, async_add_entities_when_ready
 from .hardware import HW_KEYS, HW_PROFILE_KEY, filter_entities
 from .mk2_entities import Mk2AlarmSensor, Mk2OperatingHoursSensor, drop_mk1_only, is_mk2
-from .state_filter import SMOOTHING, DailyTotal, SmoothedValue
+from .state_filter import SMOOTHING, DailyTotal, HeatCounter, SmoothedValue
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -476,10 +476,12 @@ class ControllerEnergySensor(ControllerEntity, SensorEntity):
     def __init__(self, coordinator, key: str, name: str, icon: str) -> None:
         super().__init__(coordinator, key, name)
         self._attr_icon = icon
+        self._counter = HeatCounter() if key in {"afterheat_energy_kwh", "recovered_energy_kwh"} else None
 
     @property
     def native_value(self):
-        return self.controller_value
+        raw = self.controller_value
+        return self._counter.value(raw) if self._counter else raw
 
 
 # Units whose values are live measurements; HA then keeps 5-minute statistics and

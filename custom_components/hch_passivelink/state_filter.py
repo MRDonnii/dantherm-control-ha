@@ -27,6 +27,8 @@ class Smoothing:
 
 
 SMOOTHING: dict[str, Smoothing] = {
+    # The passive CO2 display only. The Pi and the room demand keep every sample.
+    "co2": Smoothing(5, 25, 0, 15.0),
     # Fan speeds from the bus and from the Pi (rpm)
     "extract_fan_rpm": Smoothing(10, 60, 0),
     "supply_fan_rpm": Smoothing(10, 60, 0),
@@ -124,3 +126,24 @@ class DailyTotal:
             return self._kept
         self._day, self._kept = day, number
         return raw
+
+class HeatCounter:
+    """Expose the exact running total at minute boundaries. Never average cumulative energy."""
+
+    def __init__(self) -> None:
+        self.minute: int | None = None
+        self.last: float | None = None
+        self.shown: float | None = None
+
+    def value(self, raw: object, now: float | None = None):
+        number = _number(raw)
+        if number is None:
+            self.minute = self.last = self.shown = None
+            return raw
+        minute = int((time.time() if now is None else now) // 60)
+        if (minute != self.minute or self.last is None or number < self.last
+                or self.shown is None or number - self.shown >= 0.1):
+            self.shown = number
+            self.minute = minute
+        self.last = number
+        return self.shown

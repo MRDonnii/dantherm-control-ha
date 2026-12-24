@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .controller_entity import ControllerEntity, has_pressure_meter
+from .controller_entity import ControllerEntity, _bool, has_pressure_meter
 from .entity import async_add_entities_when_ready
 from .mk2_entities import Mk2BypassSwitch, is_direct_mk2
 
