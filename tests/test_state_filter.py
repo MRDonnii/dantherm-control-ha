@@ -121,7 +121,7 @@ def test_small_co2_jitter_but_fast_response_to_jump():
 def test_smoothed_value_drops_cleanly_to_zero_and_rejects_non_finite_or_bool():
     smooth = SmoothedValue(SMOOTHING["afterheat_power_w"])
     assert smooth.value({}, 30, now=0) == 30
-    assert smooth.value({}, 8, now=1) == 8  # jump >= 100? no, but 30 -> 8: mean=19 -> diff=11 >= 10 -> 19, wait: let's age out 30
+    assert smooth.value({}, 8, now=1) == 19
     assert smooth.value({}, 8, now=35) == 8
     # Now within deadband (|0 - 8| = 8 < 10): once all samples in window are 0, it drops to 0.
     assert smooth.value({}, 0, now=70) == 0
