@@ -21,6 +21,7 @@ from homeassistant.helpers.event import (
 
 from .const import (
     CONF_FORECAST_HIGH_ENTITY,
+    CONF_HEATING_PUMP_ENTITY,
     CONF_HEATING_SUPPLY_ENTITY,
     CONF_HEATING_SUPPLY_WANTED_ENTITY,
     CONF_TODAY_HIGH_ENTITY,
@@ -613,7 +614,8 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
 
     def _water_payload(self) -> dict[str, object]:
         return water_signals(self.hass.states.get, self.water_entities.get(CONF_HEATING_SUPPLY_ENTITY),
-                             self.water_entities.get(CONF_HEATING_SUPPLY_WANTED_ENTITY))
+                             self.water_entities.get(CONF_HEATING_SUPPLY_WANTED_ENTITY),
+                             self.water_entities.get(CONF_HEATING_PUMP_ENTITY))
 
     async def _async_send_water_signals(self) -> None:
         """The heating supply for the Pi's afterheat (0.9.0-beta.26); nothing without chosen entities."""

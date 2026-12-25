@@ -157,7 +157,8 @@
           "forecast_high_entity": "Highest temperature next 24 h (forecast, for night cooling)",
           "today_high_entity": "Highest temperature today (for night cooling)",
           "heating_supply_entity": "Heating supply temperature of the district-heating unit (optional, for the afterheat control)",
-          "heating_supply_wanted_entity": "Wanted heating supply temperature of the district-heating unit (optional, shown in the WebUI)"
+          "heating_supply_wanted_entity": "Wanted heating supply temperature of the district-heating unit (optional, shown in the WebUI)",
+          "heating_pump_entity": "Heating circulation pump: running or stopped (optional, the valve rests while the pump is stopped)"
         }
       },
       "controller_menu": {

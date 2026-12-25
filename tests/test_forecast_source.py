@@ -57,3 +57,25 @@ def test_heating_supply_only_in_celsius():
     assert water_number(with_unit("122", "°F")) == 50.0
     assert water_number(with_unit("323.15", "K")) is None  # an unknown unit is not guessed
     assert water_number(SimpleNamespace(state="50.9", attributes={})) == 50.9
+
+
+def test_pump_running_from_on_off_text_speed_or_flow():
+    from hch_passivelink.forecast_source import pump_running, water_signals
+
+    def with_unit(value, unit):
+        return SimpleNamespace(state=value, attributes={"unit_of_measurement": unit})
+    for text in ("on", "Til", "Kører", "1", "1.0"):
+        assert pump_running(state(text)) is True
+    for text in ("off", "Fra", "Standby", "stoppet", "0"):
+        assert pump_running(state(text)) is False
+    # Unknown is never "stopped": the valve goes on as without the sensor.
+    for text in ("unavailable", "unknown", "None", "255", "nan", "-1", ""):
+        assert pump_running(state(text)) is None
+    assert pump_running(None) is None
+    assert pump_running(with_unit("2100", "rpm")) is True
+    assert pump_running(with_unit("0", "%")) is False
+    assert pump_running(with_unit("0.0", "L/h")) is False
+    assert pump_running(with_unit("0", "W")) is None  # a power does not tell
+    states = {"sensor.pump": state("Fra")}
+    assert water_signals(states.get, None, None, "sensor.pump") == {"heating_pump_running": False}
+    assert water_signals(states.get, None, None, "sensor.gone") == {"heating_pump_running": None}

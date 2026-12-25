@@ -90,6 +90,11 @@ def test_heating_supply_entities_are_chosen_cleared_and_kept(monkeypatch):
     asyncio.run(flow.async_step_controller_sensors({"heating_supply_wanted_entity": "sensor.wanted"}))
     assert "heating_supply_entity" not in flow._pending
     assert flow._pending["heating_supply_wanted_entity"] == "sensor.wanted"
+    # The pump may be an on/off entity or a sensor with text or speed.
+    pump = next(value for key, value in shown["data_schema"].schema.items() if str(key) == "heating_pump_entity")
+    assert set(pump.config["domain"]) >= {"binary_sensor", "sensor"}
+    asyncio.run(flow.async_step_controller_sensors({"heating_pump_entity": "sensor.pump"}))
+    assert flow._pending["heating_pump_entity"] == "sensor.pump"
 
     # The first options page keeps them (they are only changed on the sensor page).
     from hch_passivelink import config_flow as cf

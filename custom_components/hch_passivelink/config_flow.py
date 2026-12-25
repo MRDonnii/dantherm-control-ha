@@ -58,6 +58,7 @@ from .const import (
     DEFAULT_FORECAST_HIGH_ENTITY,
     DEFAULT_TODAY_HIGH_ENTITY,
     ENERGY_SIGNAL_ENTITIES,
+    CONF_HEATING_PUMP_ENTITY,
     WATER_SIGNAL_ENTITIES,
     CONF_SMART_ROOMS,
     DEFAULT_CONTROLLER_PORT,
@@ -515,8 +516,9 @@ class PassiveLinkOptionsFlow(config_entries.OptionsFlow):
                 selector.EntitySelectorConfig(domain="sensor", multiple=False)
             )
         for key in WATER_SIGNAL_ENTITIES:  # no default: only what the owner picks
+            domains = ["binary_sensor", "sensor", "switch", "input_boolean"] if key == CONF_HEATING_PUMP_ENTITY else "sensor"
             fields[vol.Optional(key, description={"suggested_value": self._pending.get(key)})] = selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="sensor", multiple=False)
+                selector.EntitySelectorConfig(domain=domains, multiple=False)
             )
         return self.async_show_form(
             step_id="controller_sensors",

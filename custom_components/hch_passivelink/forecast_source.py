@@ -5,6 +5,7 @@ Kept free of Home Assistant objects (states are passed in) so it is easy to test
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
 
@@ -43,15 +44,44 @@ def water_number(state: object) -> float | None:
     return round(result, 2) if 5 <= result <= 95 else None
 
 
+PUMP_ON = frozenset(("on", "true", "til", "tændt", "kører", "running", "active", "aktiv", "1"))
+PUMP_OFF = frozenset(("off", "false", "fra", "slukket", "stoppet", "stopped", "standby", "idle", "inactive", "inaktiv", "0"))
+PUMP_NUMBER_UNITS = frozenset(("%", "rpm", "l/h", "l/min", "m³/h"))
+
+
+def pump_running(state: object) -> bool | None:
+    """Whether the pump runs, from an on/off entity (also as text, e.g. "Til"/"Fra") or its speed or flow
+    (over 0 = runs). Anything else, also a power in W (a pump at rest still draws a little), gives None."""
+    text = str(getattr(state, "state", None)).strip().casefold()
+    attributes = getattr(state, "attributes", None) or {}
+    unit = attributes.get("unit_of_measurement") if hasattr(attributes, "get") else None
+    if unit in (None, ""):
+        if text in PUMP_ON:
+            return True
+        if text in PUMP_OFF:
+            return False
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    if not math.isfinite(value) or value < 0:
+        return None
+    if str(unit or "").strip().casefold() in PUMP_NUMBER_UNITS:
+        return value > 0
+    return {0.0: False, 1.0: True}.get(value) if unit in (None, "") else None
+
+
 def water_signals(get_state: Callable[[str], object], supply_entity: str | None,
-                  wanted_entity: str | None) -> dict[str, object]:
-    """The heating supply the Pi takes for the afterheat's water side: heating_supply_c and
-    heating_supply_wanted_c (None clears; nothing for a field without an entity)."""
+                  wanted_entity: str | None, pump_entity: str | None = None) -> dict[str, object]:
+    """The heating supply the Pi takes for the afterheat's water side: heating_supply_c,
+    heating_supply_wanted_c and heating_pump_running (None clears; nothing for a field without an entity)."""
     signals: dict[str, object] = {}
     if supply_entity:
         signals["heating_supply_c"] = water_number(get_state(supply_entity))
     if wanted_entity:
         signals["heating_supply_wanted_c"] = water_number(get_state(wanted_entity))
+    if pump_entity:
+        signals["heating_pump_running"] = pump_running(get_state(pump_entity))
     return signals
 
 

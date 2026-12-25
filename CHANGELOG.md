@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.0-beta.41
+- Ny valgfri sensor under *Controller → Sensorer*: **Cirkulationspumpen til varmen**. Vælg en entitet, der viser, om pumpen kører (til/fra, eller pumpens omdrejninger eller flow). Pi'en lader så eftervarmens ventil hvile, mens pumpen er stoppet, i stedet for at regulere uden varmt vand. Kræver Dantherm Control 1.14.0-beta.54 eller nyere med Shelly-styret ventil. Vælges ingen sensor, ændres intet.
+
 ## 0.9.0-beta.40
 - Rettet **Luft delta-T over varmeflade**, som tidligere viste `0,0 °C` med 1-Wire-føler efter varmefladen, fordi den samme temperatur blev trukket fra sig selv. Nu bruges den faktiske stigning over varmefladen fra Pi'en.
 - Rettet **Rum setpoint** og **Udsugning setpoint**, som tidligere kunne tilføje gentagne `°C` efter `OFF` ved genstart af Home Assistant.
