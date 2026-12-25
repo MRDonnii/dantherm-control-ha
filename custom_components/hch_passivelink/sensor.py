@@ -381,7 +381,7 @@ class AfterheatModelSensor(ControllerEntity, SensorEntity):
     @property
     def available(self) -> bool:
         client = getattr(self.coordinator, "controller_client", None)
-        return bool(client and client.connected and self.controller_value is not None)
+        return bool(client and client.connected and self._block() is not None)
 
     @property
     def defer_until_data(self) -> bool:
@@ -412,6 +412,22 @@ class AfterheatModelSensor(ControllerEntity, SensorEntity):
         return None
 
 
+def _normalize_optional_setpoint(value: object) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    lower = text.lower()
+    if lower == "off" or lower.startswith("off ") or lower.startswith("off°"):
+        return "off"
+    while text.lower().endswith("°c"):
+        text = text[:-2].strip()
+    if not text:
+        return None
+    return "off" if text.lower() == "off" else text
+
+
 class PassiveLinkSensor(PassiveLinkEntity, SensorEntity, RestoreEntity):
     def __init__(self, coordinator: PassiveLinkCoordinator, description: Description) -> None:
         super().__init__(coordinator, description.key)
@@ -437,7 +453,7 @@ class PassiveLinkSensor(PassiveLinkEntity, SensorEntity, RestoreEntity):
             except ValueError:
                 return
         else:
-            self._restored_value = state.state
+            self._restored_value = _normalize_optional_setpoint(state.state)
 
     @property
     def available(self) -> bool:
@@ -453,7 +469,10 @@ class PassiveLinkSensor(PassiveLinkEntity, SensorEntity, RestoreEntity):
     def native_value(self):
         value = self.coordinator.data.get(self.key, self._restored_value)
         if self.key in {"afterheat_room_setpoint", "afterheat_extract_setpoint"}:
-            return "OFF" if value == "off" else f"{value} °C"
+            normalized = _normalize_optional_setpoint(value)
+            if normalized is None:
+                return None
+            return "OFF" if normalized == "off" else f"{normalized} °C"
         if self._smooth is not None:
             return self._smooth.value(self.coordinator.data, value)
         return value
@@ -512,10 +531,16 @@ class ControllerStatusSensor(ControllerEntity, SensorEntity):
         self._attr_icon = icon
         self._attr_entity_category = EntityCategory.DIAGNOSTIC
         self._temperature = unit == UnitOfTemperature.CELSIUS and key not in SETPOINT_KEYS
-        if unit in MEASUREMENT_UNITS and key not in SETPOINT_KEYS:
-            self._attr_state_class = SensorStateClass.MEASUREMENT
-            if MEASUREMENT_UNITS[unit] is not None:
-                self._attr_device_class = MEASUREMENT_UNITS[unit]
+        if unit == UnitOfEnergy.KILO_WATT_HOUR:
+            self._attr_device_class = SensorDeviceClass.ENERGY
+            self._attr_state_class = SensorStateClass.TOTAL_INCREASING
+            self._daily = DailyTotal()
+        else:
+            self._daily = None
+            if unit in MEASUREMENT_UNITS and key not in SETPOINT_KEYS:
+                self._attr_state_class = SensorStateClass.MEASUREMENT
+                if MEASUREMENT_UNITS[unit] is not None:
+                    self._attr_device_class = MEASUREMENT_UNITS[unit]
         if key == AFTERHEAT_VALVE_KEY:
             self._attr_suggested_display_precision = 1
         self._accepted: float | None = None
@@ -559,10 +584,12 @@ class ControllerStatusSensor(ControllerEntity, SensorEntity):
             # The Pi has no end time while the unit is on; that is zero seconds left.
             state = self.coordinator.controller_state
             return 0 if "standby_active" in state and not state["standby_active"] else None
+        if self._daily is not None:
+            return self._daily.value(value, dt_util.now().date())
         if self._smooth is not None:
             return self._smooth.value(self.coordinator.controller_state, value)
-        if not self._temperature or not isinstance(value, (int, float)):
-            return value
+        if not self._temperature or isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            return value if not self._temperature else None
         # Each controller poll replaces controller_state with a new dict; filter a
         # sample once, however often HA reads the state in between.
         state = self.coordinator.controller_state

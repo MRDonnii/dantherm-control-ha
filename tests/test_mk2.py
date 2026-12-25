@@ -40,7 +40,25 @@ def test_identify_and_snapshot_over_tcp(sim_tcp):
     assert data["bypass_active"] is False and data["bypass_raw"] == 0
     assert data["relative_humidity"] == 46 and data["air_quality_index"] == "good" and data["air_quality_raw"] == 650
     assert data["filter_days_remaining"] == 45 and data["filter_life_percent"] == 25
+    assert data["filter_status"] == "ok"
     assert data["alarm"] == "none" and data["hac1_connected"] is True
+    sim.set_u32(mk2.REG_FILTER_REMAIN, 30)
+    assert unit.snapshot()["filter_status"] == "change_soon"
+    sim.set_u32(mk2.REG_FILTER_REMAIN, 0)
+    assert unit.snapshot()["filter_status"] == "overdue"
+
+
+def test_mk1_only_keys_exclude_mk1_bus_and_history_sensors():
+    import ast
+
+    tree = ast.parse((Path(__file__).parents[1] / "custom_components" / "hch_passivelink" / "mk2_entities.py").read_text())
+    assign = next(
+        n for n in tree.body
+        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "MK1_ONLY_KEYS" for t in n.targets)
+    )
+    keys = ast.literal_eval(assign.value.right)
+    for key in ("bus_frame_rate", "filter_last_change", "filter_change_count", "heat_recovery_raw"):
+        assert key in keys
 
 
 def test_model_names_follow_the_device_type():

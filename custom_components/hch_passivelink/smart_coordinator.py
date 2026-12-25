@@ -301,6 +301,11 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
             self._async_room_cycle(catalog=True), "Dantherm HCH Pi reconnect room push"
         )
 
+    @callback
+    def _handle_controller_disconnected(self) -> None:
+        """Notify controller entities immediately when the Pi stops answering."""
+        self.async_update_listeners()
+
     def _update_health_issues(self) -> None:
         super()._update_health_issues()
         self._update_controller_health()
@@ -682,6 +687,7 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
         await self.age_memory.async_load()
         self.controller_client._update = self.async_handle_controller_update
         self.controller_client.on_connected = self._handle_controller_connected
+        self.controller_client.on_disconnected = self._handle_controller_disconnected
         # Seed controller_state before platforms load so hardware_profile matches on startup
         # (prevents an infinite reload loop on installations without afterheat or HAC 1).
         try:

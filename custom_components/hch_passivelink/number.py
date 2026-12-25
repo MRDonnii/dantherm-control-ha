@@ -9,7 +9,7 @@ from homeassistant.const import PERCENTAGE, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .controller_entity import ControllerEntity, has_pressure_meter
+from .controller_entity import ControllerEntity, _finite, has_pressure_meter
 from .entity import async_add_entities_when_ready
 
 
@@ -69,12 +69,13 @@ class ControllerNumber(ControllerEntity, NumberEntity):
 
     @property
     def native_value(self) -> float | None:
-        value = self.controller_value
-        return float(value) if isinstance(value, (int, float)) else None
+        return _finite(self.controller_value)
 
     async def async_set_native_value(self, value: float) -> None:
-        if self._attr_native_step >= 1:
-            value = int(round(value))
+        numeric = _finite(value)
+        if numeric is None:
+            raise ValueError("Invalid numeric value")
+        value = int(round(numeric)) if self._attr_native_step >= 1 else numeric
         await self.async_command({self.key: value})
 
 
@@ -146,10 +147,13 @@ class FanSettingNumber(ControllerEntity, NumberEntity):
     @property
     def native_value(self) -> float | None:
         value = (self.coordinator.controller_state.get("fan_settings") or {}).get(self.field)
-        return float(value) if isinstance(value, (int, float)) else None
+        return _finite(value)
 
     async def async_set_native_value(self, value: float) -> None:
-        await self.async_command({"fan_settings": {self.field: int(round(value))}})
+        numeric = _finite(value)
+        if numeric is None:
+            raise ValueError("Invalid numeric value")
+        await self.async_command({"fan_settings": {self.field: int(round(numeric))}})
 
 
 class FanProfileNumber(ControllerEntity, NumberEntity):
@@ -178,12 +182,14 @@ class FanProfileNumber(ControllerEntity, NumberEntity):
     def native_value(self) -> float | None:
         profiles = self.coordinator.controller_state.get("profiles") or {}
         profile = profiles.get(str(self.level)) or profiles.get(self.level) or {}
-        value = profile.get(self.kind)
-        return float(value) if isinstance(value, (int, float)) else None
+        return _finite(profile.get(self.kind))
 
     async def async_set_native_value(self, value: float) -> None:
+        numeric = _finite(value)
+        if numeric is None:
+            raise ValueError("Invalid numeric value")
         await self.async_command({
-            "profiles": {str(self.level): {self.kind: int(round(value))}}
+            "profiles": {str(self.level): {self.kind: int(round(numeric))}}
         })
 
 

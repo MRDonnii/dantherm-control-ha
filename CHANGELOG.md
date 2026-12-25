@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0-beta.40
+- Rettet **Luft delta-T over varmeflade**, som tidligere viste `0,0 °C` med 1-Wire-føler efter varmefladen, fordi den samme temperatur blev trukket fra sig selv. Nu bruges den faktiske stigning over varmefladen fra Pi'en.
+- Rettet **Rum setpoint** og **Udsugning setpoint**, som tidligere kunne tilføje gentagne `°C` efter `OFF` ved genstart af Home Assistant.
+- Eftervarme-modelsensorer (bl.a. **Eftervarme skift pr. time 24 t**) vises nu som `unknown` i stedet for `unavailable`, når Pi'en er online men en enkelt delværdi endnu ikke er klar.
+- Drop-beskyttelse på de løbende varmetællere (`TOTAL_INCREASING`), så små fald efter Pi-genstart ikke udløser falske hop i Energipanelet; dagens energisensorer får nu også korrekt energiklasse og nulstillingsbeskyttelse.
+- Rettet udglatningsfilteret så effekt/RPM ikke fryser over `0`, afvisning af `NaN`/ugyldige tal, hurtigere `unavailable`-markering ved tabt forbindelse til Pi'en samt direkte MKII-kompatibilitet (bl.a. `filter_status` og udeladelse af rene MK1-sensorer).
+
 ## 0.9.0-beta.39
 - Sommer-natkøling og elpris-dæmpning indlæses igen efter genstart af Home Assistant.
 - HCH5 MK1 viser fugt fra register 4 uden korrektion med afkasttemperaturen. Tjek grænser i egne fugtautomationer.

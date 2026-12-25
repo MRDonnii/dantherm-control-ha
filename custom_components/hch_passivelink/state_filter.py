@@ -84,7 +84,7 @@ class SmoothedValue:
             # Unknown or text: pass it on and start afresh when numbers come back.
             self._samples.clear()
             self._source, self._shown = None, None
-            return raw
+            return None if isinstance(raw, (bool, float)) else raw
         if source is not None and source is self._source and self._shown is not None:
             return self._shown
         self._source = source
@@ -95,8 +95,9 @@ class SmoothedValue:
         while self._samples and self._samples[0][0] < now - self.window_s:
             self._samples.popleft()
         mean = sum(sample for _, sample in self._samples) / len(self._samples)
-        if self._shown is None or abs(mean - self._shown) >= self.spec.deadband:
-            rounded = round(mean, self.spec.decimals)
+        all_zero = all(sample == 0 for _, sample in self._samples)
+        if self._shown is None or abs(mean - self._shown) >= self.spec.deadband or (all_zero and self._shown != 0):
+            rounded = 0.0 if all_zero else round(mean, self.spec.decimals)
             self._shown = int(rounded) if self.spec.decimals == 0 else rounded
         return self._shown
 
@@ -120,12 +121,13 @@ class DailyTotal:
     def value(self, raw: object, day: date):
         number = _number(raw)
         if number is None:
-            return raw
+            return None if isinstance(raw, (bool, float)) else raw
         if (self._kept is not None and day == self._day and number < self._kept
                 and number > DAILY_RESET_KWH):
             return self._kept
         self._day, self._kept = day, number
         return raw
+
 
 class HeatCounter:
     """Expose the exact running total at minute boundaries. Never average cumulative energy."""
@@ -139,10 +141,16 @@ class HeatCounter:
         number = _number(raw)
         if number is None:
             self.minute = self.last = self.shown = None
-            return raw
+            return None if isinstance(raw, (bool, float)) else raw
         minute = int((time.time() if now is None else now) // 60)
-        if (minute != self.minute or self.last is None or number < self.last
-                or self.shown is None or number - self.shown >= 0.1):
+        if self.shown is None or self.last is None:
+            self.shown = number
+            self.minute = minute
+        elif number < self.shown:
+            if number <= DAILY_RESET_KWH:
+                self.shown = number
+                self.minute = minute
+        elif minute != self.minute or number - self.shown >= 0.1:
             self.shown = number
             self.minute = minute
         self.last = number

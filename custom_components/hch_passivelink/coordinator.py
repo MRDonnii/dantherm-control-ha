@@ -179,14 +179,39 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
         self._update_derived_temperatures(merged)
         self.async_set_updated_data(merged)
     def _update_derived_temperatures(self, data: dict[str, object]) -> None:
+        controller_state = getattr(self, "controller_state", None)
+        if not isinstance(controller_state, dict):
+            controller_state = {}
         # TFAH is water/frost temperature, never the air-before operand.
         data["heating_coil_air_delta"] = None
-        supply = data.get("supply_temperature")
-        afterheat = data.get("heating_coil_after_temperature")
-        if data.get("temperature_source") == "hac1_snapshot_180_209" and all(
-            isinstance(value, (int, float)) for value in (supply, afterheat)
-        ):
-            data["heating_coil_air_delta"] = round(afterheat - supply, 2)
+        if data.get("supply_air_source") == "pi_onewire":
+            # Both supply_temperature and heating_coil_after_temperature hold the same 1-Wire
+            # value here, so subtracting them would always produce 0.0. Use the Pi's real lift.
+            lift = controller_state.get("afterheat_lift")
+            if isinstance(lift, (int, float)) and not isinstance(lift, bool) and math.isfinite(lift):
+                data["heating_coil_air_delta"] = round(float(lift), 2)
+            else:
+                after_air = controller_state.get("actual_supply_air_temperature")
+                before_air = controller_state.get("actual_supply_before_heater_temperature")
+                if all(
+                    isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+                    for v in (after_air, before_air)
+                ):
+                    offset = controller_state.get("t2_offset_k")
+                    offset_val = (
+                        float(offset)
+                        if isinstance(offset, (int, float)) and not isinstance(offset, bool) and math.isfinite(offset)
+                        else 0.0
+                    )
+                    data["heating_coil_air_delta"] = round(float(after_air) - (float(before_air) + offset_val), 2)
+        else:
+            supply = data.get("supply_temperature")
+            afterheat = data.get("heating_coil_after_temperature")
+            if data.get("temperature_source") == "hac1_snapshot_180_209" and all(
+                isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+                for value in (supply, afterheat)
+            ):
+                data["heating_coil_air_delta"] = round(afterheat - supply, 2)
         data["supply_extract_delta"] = None
         data["heat_recovery_efficiency"] = None
         data["heat_recovery_status"] = None
@@ -208,9 +233,6 @@ class PassiveLinkCoordinator(DataUpdateCoordinator[dict[str, object]]):
                 data["heat_recovery_efficiency"] = round((extract - exhaust) / span * 100, 1)
         # With a Pi controller the main value is the supply-side recovery (how much the fresh air is
         # warmed: the heat that comes back into the house), the same number the Pi's page shows.
-        controller_state = getattr(self, "controller_state", None)
-        if not isinstance(controller_state, dict):
-            controller_state = {}
         pi_supply = controller_state.get("supply_recovery_percent")
         if isinstance(pi_supply, (int, float)) and not data.get("bypass_active") and 0 <= pi_supply <= 105:
             data["heat_recovery_efficiency"] = round(float(pi_supply), 1)

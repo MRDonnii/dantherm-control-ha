@@ -53,6 +53,8 @@ class ControllerApiClient:
         self.on_auth_failed: Callable[[], None] | None = None
         # Called when the Pi answers again after having been away (or on the first answer).
         self.on_connected: Callable[[], None] | None = None
+        # Called when a previously connected client loses its connection.
+        self.on_disconnected: Callable[[], None] | None = None
         self._ever_connected = False
 
     @property
@@ -75,6 +77,16 @@ class ControllerApiClient:
                 self.on_connected()
             except Exception:  # noqa: BLE001 - a callback must never break the poll loop
                 _LOGGER.exception("Controller reconnect callback failed")
+
+    def _mark_disconnected(self, error: object) -> None:
+        was_connected = self.connected
+        self.connected = False
+        self.last_error = str(error)
+        if was_connected and self.on_disconnected is not None:
+            try:
+                self.on_disconnected()
+            except Exception:  # noqa: BLE001 - a callback must never break the poll loop
+                _LOGGER.exception("Controller disconnect callback failed")
 
     @property
     def headers(self) -> dict[str, str]:
@@ -183,14 +195,12 @@ class ControllerApiClient:
             except asyncio.CancelledError:
                 raise
             except (OSError, ClientError, ConnectionError, asyncio.TimeoutError) as error:
-                self.connected = False
-                self.last_error = str(error)
+                self._mark_disconnected(error)
                 _LOGGER.debug("Controller API reconnect: %s", error)
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, 30.0)
             except Exception as error:  # noqa: BLE001 - the poll loop must never end
-                self.connected = False
-                self.last_error = str(error)
+                self._mark_disconnected(error)
                 _LOGGER.warning("Controller API error, retrying: %r", error)
                 await asyncio.sleep(delay)
                 delay = min(delay * 2, 30.0)

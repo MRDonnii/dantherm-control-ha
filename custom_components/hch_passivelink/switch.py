@@ -36,8 +36,8 @@ class CoolingSwitch(ControllerEntity, SwitchEntity):
         super().__init__(coordinator, "cooling_enabled", "Frikøling")
 
     @property
-    def is_on(self) -> bool:
-        return self.controller_value is True
+    def is_on(self) -> bool | None:
+        return _bool(self.controller_value)
 
     async def async_turn_on(self, **kwargs) -> None:
         await self.async_command({"cooling_enabled": True})
@@ -59,8 +59,8 @@ class VacationSwitch(ControllerEntity, SwitchEntity):
         super().__init__(coordinator, "vacation_enabled", "Ferie")
 
     @property
-    def is_on(self) -> bool:
-        return self.controller_value is True
+    def is_on(self) -> bool | None:
+        return _bool(self.controller_value)
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
@@ -130,8 +130,8 @@ class BalanceSwitch(ControllerEntity, SwitchEntity):
         super().__init__(coordinator, "balance_enabled", "Luftbalance")
 
     @property
-    def is_on(self) -> bool:
-        return self.controller_value is True
+    def is_on(self) -> bool | None:
+        return _bool(self.controller_value)
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
@@ -161,8 +161,8 @@ class DryReleaseStepsSwitch(ControllerEntity, SwitchEntity):
         super().__init__(coordinator, "dry_release_steps_enabled", "Tør luft slip i trin")
 
     @property
-    def is_on(self) -> bool:
-        return self.controller_value is True
+    def is_on(self) -> bool | None:
+        return _bool(self.controller_value)
 
     @property
     def extra_state_attributes(self) -> dict[str, object]:
@@ -193,8 +193,8 @@ class OverpressureSwitch(ControllerEntity, SwitchEntity):
         super().__init__(coordinator, "overpressure_enabled", "Styret overtryk")
 
     @property
-    def is_on(self) -> bool:
-        return self.controller_value is True
+    def is_on(self) -> bool | None:
+        return _bool(self.controller_value)
 
     @property
     def defer_until_data(self) -> bool:

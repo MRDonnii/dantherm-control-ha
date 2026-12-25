@@ -355,3 +355,37 @@ def test_command_403_does_not_start_reauth():
     with pytest.raises(Exception):
         asyncio.run(api._json("GET", "/api/controller/state"))
     assert fired == [1]
+
+
+def test_controller_disconnect_notifies_listeners_once(monkeypatch):
+    api = _api()
+    events = []
+    api.on_disconnected = lambda: events.append("down")
+
+    calls = 0
+
+    async def fake_get_state():
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            api._mark_ok()
+            return {}
+        if calls >= 3:
+            api._stopped = True
+        raise ConnectionError("lost")
+
+    async def no_sleep(_delay):
+        return None
+
+    monkeypatch.setattr(api, "async_get_state", fake_get_state)
+    monkeypatch.setattr("hch_passivelink.controller_api.asyncio.sleep", no_sleep)
+    run(api.run())
+    assert api.connected is False
+    # Notified only on the True -> False transition, not on the subsequent failed retry.
+    assert events == ["down"]
+    # Coordinator hook forwards disconnect directly to async_update_listeners.
+    notified = []
+    sc.SmartPassiveLinkCoordinator._handle_controller_disconnected(
+        SimpleNamespace(async_update_listeners=lambda: notified.append(1))
+    )
+    assert notified == [1]

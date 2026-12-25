@@ -424,6 +424,7 @@ class Mk2Unit:
             "filter_days_remaining": remain,
             "filter_interval_days": lifetime,
             "filter_life_percent": round(100 * remain / lifetime) if lifetime else None,
+            "filter_status": "overdue" if remain <= 0 else "change_soon" if remain <= 30 else "ok",
             "filter_source": "unit",
             "operating_hours": self._u32(REG_WORK_TIME),
             "hac1_connected": True,  # the MKII has its own controller; "connected" = answering

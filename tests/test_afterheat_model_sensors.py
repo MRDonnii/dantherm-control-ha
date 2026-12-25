@@ -62,18 +62,23 @@ def test_all_sixteen_sensors_with_units_and_classes():
     assert found[PREFIX + "step_k"].name == "Eftervarme varme pr. trin"
 
 
-def test_none_values_are_unavailable_without_errors():
-    empty = {**BLOCK, "heat_kw": None, "air_1min_c": None, "label": None, "performance": {"24h": {}}}
-    found = entities_for({"afterheat_control_mode": "pi", "afterheat_ha": empty})
-    assert not found[PREFIX + "power"].available and found[PREFIX + "power"].native_value is None
-    assert not found[PREFIX + "air_1min"].available
-    assert not found[PREFIX + "algorithm"].available
-    assert not found[PREFIX + "under_floor_24h"].available
+def test_none_values_are_unknown_while_block_present_and_unavailable_when_missing():
+    empty = {**BLOCK, "heat_kw": None, "air_1min_c": None, "label": None, "performance": {"24h": {"changes_per_hour": None}}}
+    coordinator = Coordinator({"afterheat_control_mode": "pi", "afterheat_ha": empty})
+    found = {key: entity for key, entity in setup_platform(sensor, coordinator).items() if key in MODEL}
+    assert found[PREFIX + "power"].available and found[PREFIX + "power"].native_value is None
+    assert found[PREFIX + "air_1min"].available and found[PREFIX + "air_1min"].native_value is None
+    assert found[PREFIX + "algorithm"].available and found[PREFIX + "algorithm"].native_value is None
+    assert found[PREFIX + "under_floor_24h"].available and found[PREFIX + "under_floor_24h"].native_value is None
+    assert found[PREFIX + "changes_24h"].available and found[PREFIX + "changes_24h"].native_value is None
     assert found[PREFIX + "energy_today"].available
+    # Client offline -> unavailable.
+    coordinator.controller_client.connected = False
+    assert not found[PREFIX + "power"].available
     # The block vanishing again (gateway downgraded): unavailable, no exception.
-    coordinator = Coordinator({"afterheat_ha": BLOCK})
-    entity = {k: e for k, e in setup_platform(sensor, coordinator).items() if k in MODEL}[PREFIX + "power"]
-    coordinator.controller_state = {}
+    coordinator2 = Coordinator({"afterheat_ha": BLOCK})
+    entity = {k: e for k, e in setup_platform(sensor, coordinator2).items() if k in MODEL}[PREFIX + "power"]
+    coordinator2.controller_state = {}
     assert not entity.available and entity.native_value is None
 
 

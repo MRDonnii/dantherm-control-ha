@@ -32,6 +32,7 @@ from .hardware import filter_entities
 from .controller_entity import (
     VALVE_INFO_KEYS,
     ControllerEntity,
+    _finite,
     afterheat_model_info,
     afterheat_valve_info,
     afterheat_valve_percent,
@@ -79,12 +80,12 @@ class AfterheatClimate(ControllerEntity, ClimateEntity):
         )
 
     def _target_temperature(self) -> float | None:
-        value = self.coordinator.controller_state.get("afterheat_setpoint")
-        if not isinstance(value, (int, float)):
+        numeric = _finite(self.coordinator.controller_state.get("afterheat_setpoint"))
+        if numeric is None:
             return None
         floor = self.frost_lock_floor if self.frost_lock else None
         # While frozen the Pi runs at least the floor, whatever is stored.
-        return max(float(value), floor) if floor is not None else float(value)
+        return max(numeric, floor) if floor is not None else numeric
 
     def _min_temp(self) -> float:
         floor = self.frost_lock_floor if self.frost_lock else None
@@ -144,10 +145,10 @@ class AfterheatClimate(ControllerEntity, ClimateEntity):
         # A Pi that stopped answering leaves an old value behind: then the bus value
         # (itself the Pi's own after-coil sensor while the Pi shows it, see the coordinator).
         fresh = client is None or getattr(client, "is_fresh", True)
-        value = state.get("actual_supply_air_temperature") if fresh else None
-        if not isinstance(value, (int, float)) or isinstance(value, bool):
-            value = self.coordinator.data.get("heating_coil_after_temperature")
-        return float(value) if isinstance(value, (int, float)) else None
+        numeric = _finite(state.get("actual_supply_air_temperature")) if fresh else None
+        if numeric is None:
+            numeric = _finite(self.coordinator.data.get("heating_coil_after_temperature"))
+        return numeric
 
     if _NATIVE_API:
         _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
@@ -170,10 +171,13 @@ class AfterheatClimate(ControllerEntity, ClimateEntity):
         value = kwargs.get("temperature")
         if value is None:
             return
+        numeric = _finite(value)
+        if numeric is None:
+            raise ValueError("Invalid target temperature")
         # Half degrees: the Shelly valve regulates the air to them; HAC1 (fallback) rounds itself.
-        setpoint = math.floor(float(value) * 2 + 0.5) / 2
+        setpoint = math.floor(numeric * 2 + 0.5) / 2
         floor = self.frost_lock_floor if self.frost_lock else None
-        if floor is not None and setpoint < floor <= float(value):
+        if floor is not None and setpoint < floor <= numeric:
             # A fractional floor (e.g. 18.3) chosen as is must not round below it.
             setpoint = math.ceil(floor * 2) / 2
         if float(setpoint).is_integer():

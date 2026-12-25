@@ -116,3 +116,109 @@ def test_heat_counter_preserves_precision_and_resets():
 def test_small_co2_jitter_but_fast_response_to_jump():
     f = SmoothedValue(SMOOTHING["co2"])
     assert [f.value({}, x, i) for i, x in enumerate([479, 481, 479, 481, 510])] == [479, 479, 479, 479, 510]
+
+
+def test_smoothed_value_drops_cleanly_to_zero_and_rejects_non_finite_or_bool():
+    smooth = SmoothedValue(SMOOTHING["afterheat_power_w"])
+    assert smooth.value({}, 30, now=0) == 30
+    assert smooth.value({}, 8, now=1) == 8  # jump >= 100? no, but 30 -> 8: mean=19 -> diff=11 >= 10 -> 19, wait: let's age out 30
+    assert smooth.value({}, 8, now=35) == 8
+    # Now within deadband (|0 - 8| = 8 < 10): once all samples in window are 0, it drops to 0.
+    assert smooth.value({}, 0, now=70) == 0
+    assert isinstance(smooth.value({}, 0, now=70), int)
+    for bad in (True, False, float("nan"), float("inf"), float("-inf")):
+        assert smooth.value({}, bad, now=80) is None
+        assert DailyTotal().value(bad, date(2026, 12, 1)) is None
+
+
+def test_heat_counter_holds_small_restart_drop_and_rejects_bad_values():
+    from hch_passivelink.state_filter import HeatCounter
+    c = HeatCounter()
+    assert c.value(23.5, 50) == 23.5
+    # Pi restart brings back an older save: must NOT drop, even across minute boundary.
+    assert c.value(23.45, 55) == 23.5
+    assert c.value(23.47, 120) == 23.5
+    assert c.value(23.52, 180) == 23.52
+    # Real reset <= 0.01 goes through.
+    assert c.value(0.005, 190) == 0.005
+    for bad in (True, float("nan"), float("inf")):
+        assert c.value(bad, 200) is None
+
+
+def test_optional_afterheat_setpoint_normalization_and_restore():
+    desc = next(d for d in sensor.DESCRIPTIONS if d.key == "afterheat_room_setpoint")
+    coordinator = Coordinator({})
+    coordinator.data = {}
+    coordinator.available = True
+    entity = sensor.PassiveLinkSensor(coordinator, desc)
+    for bad_state, expected_restored, expected_display in (
+        ("OFF", "off", "OFF"),
+        ("OFF °C °C °C °C", "off", "OFF"),
+        ("off°C", "off", "OFF"),
+        ("22 °C °C °C", "22", "22 °C"),
+        ("22", "22", "22 °C"),
+    ):
+        entity.async_get_last_state = lambda s=bad_state: asyncio.sleep(0, result=type("S", (), {"state": s})())
+        asyncio.run(entity.async_added_to_hass())
+        assert entity._restored_value == expected_restored
+        assert entity.native_value == expected_display
+    entity._restored_value = None
+    assert entity.native_value is None
+
+
+def test_daily_energy_controller_sensors_and_switches(monkeypatch):
+    from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
+    from hch_passivelink.climate import AfterheatClimate
+    from hch_passivelink.number import ControllerNumber, FanProfileNumber, FanSettingNumber, FAN_SETTINGS, SPECS
+    from hch_passivelink.switch import (
+        BalanceSwitch,
+        CoolingSwitch,
+        DryReleaseStepsSwitch,
+        OverpressureSwitch,
+        VacationSwitch,
+    )
+
+    state = {
+        "recovered_energy_today_kwh": 2.5,
+        "afterheat_energy_today_kwh": 1.4,
+        "unit_energy_today_kwh": 0.9,
+        "house_pressure_pa": 2.0,
+        "afterheat_setpoint": float("nan"),
+        "actual_supply_air_temperature": True,
+        "rh_setpoint": True,
+        "fan_step_count": 4,
+        "fan_settings": {"extract": float("nan")},
+        "profiles": {"1": {"extract": float("inf")}},
+    }
+    coordinator = Coordinator(state)
+    entities = setup_platform(sensor, coordinator)
+    monkeypatch.setattr(sensor.dt_util, "now", lambda: __import__("datetime").datetime(2026, 12, 1, 10, 0))
+    for key, initial, drop in (
+        ("recovered_energy_today_kwh", 2.5, 2.45),
+        ("afterheat_energy_today_kwh", 1.4, 1.35),
+        ("unit_energy_today_kwh", 0.9, 0.85),
+    ):
+        ent = entities[key]
+        assert ent.device_class == SensorDeviceClass.ENERGY
+        assert ent.state_class == SensorStateClass.TOTAL_INCREASING
+        assert ent.native_value == initial
+        coordinator.controller_state = {**coordinator.controller_state, key: drop}
+        assert ent.native_value == initial
+
+    for sw_cls in (CoolingSwitch, VacationSwitch, BalanceSwitch, DryReleaseStepsSwitch, OverpressureSwitch):
+        assert sw_cls(coordinator).is_on is None
+
+    climate = AfterheatClimate(coordinator)
+    assert climate._target_temperature() is None
+    assert climate._current_temperature() is None
+    with pytest.raises(ValueError):
+        asyncio.run(climate.async_set_temperature(temperature=float("nan")))
+    with pytest.raises(ValueError):
+        asyncio.run(climate.async_set_temperature(temperature=True))
+
+    num = ControllerNumber(coordinator, next(s for s in SPECS if s.key == "rh_setpoint"))
+    assert num.native_value is None
+    with pytest.raises(ValueError):
+        asyncio.run(num.async_set_native_value(True))
+    assert FanSettingNumber(coordinator, *FAN_SETTINGS[0]).native_value is None
+    assert FanProfileNumber(coordinator, 1, "extract").native_value is None

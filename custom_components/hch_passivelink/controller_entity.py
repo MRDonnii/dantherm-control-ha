@@ -75,10 +75,7 @@ class ControllerEntity(CoordinatorEntity):
 
     @property
     def frost_lock_floor(self) -> float | None:
-        value = self.coordinator.controller_state.get("afterheat_frost_lock_floor")
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            return None
-        return float(value)
+        return _finite(self.coordinator.controller_state.get("afterheat_frost_lock_floor"))
 
     async def async_command(self, patch: dict[str, object]) -> None:
         """Send a patch to the Pi; its own rejection text reaches the user as is."""

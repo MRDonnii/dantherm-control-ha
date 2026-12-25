@@ -45,6 +45,32 @@ class SupplyOverrideTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(c.data["supply_air_source"], "pi_onewire")
         self.assertEqual(c.data["supply_extract_delta"], round(23.4 - 21., 1))
 
+    def test_heating_coil_air_delta_uses_pi_lift_and_never_fakes_zero(self):
+        c = coordinator([23.4])
+        s = dict(sample(22.1, 20.5, 1.), temperature_source="hac1_snapshot_180_209")
+        # No lift or before-heater temperature on controller_state: must be None, not 0.0.
+        c.async_handle_update(s)
+        self.assertIsNone(c.data["heating_coil_air_delta"])
+
+        # Explicit finite afterheat_lift from Pi.
+        c.controller_state = {"afterheat_lift": 1.85}
+        c.async_handle_update(dict(s, temperature_sample_monotonic=2.))
+        self.assertEqual(c.data["heating_coil_air_delta"], 1.85)
+
+        # Fallback to actual_supply_air_temperature - (actual_supply_before_heater_temperature + t2_offset_k).
+        c.controller_state = {
+            "actual_supply_air_temperature": 23.4,
+            "actual_supply_before_heater_temperature": 21.0,
+            "t2_offset_k": 0.4,
+        }
+        c.async_handle_update(dict(s, temperature_sample_monotonic=3.))
+        self.assertEqual(c.data["heating_coil_air_delta"], 2.0)
+
+        # Bus source still uses bus afterheat - supply.
+        c_bus = coordinator(None)
+        c_bus.async_handle_update(dict(sample(20.5, 22.1, 1.), temperature_source="hac1_snapshot_180_209"))
+        self.assertEqual(c_bus.data["heating_coil_air_delta"], 1.6)
+
     def test_bus_value_without_pi(self):
         c = coordinator(None)
         c.async_handle_update(sample(22.1, 20.5, 1.))

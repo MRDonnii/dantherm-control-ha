@@ -18,6 +18,7 @@ from .mk2 import ALARMS, OPERATIONS
 MK1_ONLY_KEYS = AFTERHEAT_KEYS | {
     "co2", "measured_relative_humidity", "extract_fan_percent", "supply_fan_percent",
     "fan_control_delta", "command_raw", "hac1_connected",
+    "bus_frame_rate", "filter_last_change", "filter_change_count", "heat_recovery_raw",
 }
 
 
