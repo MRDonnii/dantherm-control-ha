@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.0-beta.43
+- Mere stabil fornyelse af rumdata til Pi-styringen: opsætnings-/katalogtjek har nu stram timeout (8 s), beskyttelse mod overlappende kørsler og hurtigt genforsøg på rum-push ved kortvarige netværksudfald, så 180-sekunders leasen ikke udløber ved stille rumsensorer.
+- Gendannede eftervarme-setpunkter markerer nu korrekt `unavailable` hvis forbindelsen mistes, afledte temperaturer (bl.a. luft delta-T over varmeflade) opdateres straks ved nyt svar fra Pi'en, tom rumliste på Pi'en efter migration falder ikke tilbage til gamle indstillinger, sikker lukning af HTTP-forbindelser mod 1-Wire-tjenesten samt ekstra MKII-robusthed på valgfrie registre.
+
 ## 0.9.0-beta.42
 - Nyt integrations-ikon og logo med varmegenvinding (hus med krydsende kold og varm luftstrøm), så Home Assistant og Dantherm Control WebUI (`1.14.0-beta.56`) har samme udseende.
 

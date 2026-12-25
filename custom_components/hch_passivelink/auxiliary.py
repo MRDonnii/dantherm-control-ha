@@ -26,9 +26,9 @@ class AuxiliaryTemperatureClient:
     async def async_fetch(self) -> dict[str, object] | None:
         try:
             async with asyncio.timeout(5):
-                response = await self._session.get(self._url)
-                response.raise_for_status()
-                payload = await response.json()
+                async with self._session.get(self._url) as response:
+                    response.raise_for_status()
+                    payload = await response.json()
         except (TimeoutError, ClientError, ValueError):
             return None
         if not isinstance(payload, dict):

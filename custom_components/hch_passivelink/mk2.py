@@ -423,7 +423,7 @@ class Mk2Unit:
             "filter_alarm": remain == 0,
             "filter_days_remaining": remain,
             "filter_interval_days": lifetime,
-            "filter_life_percent": round(100 * remain / lifetime) if lifetime else None,
+            "filter_life_percent": min(100, max(0, round(100 * remain / lifetime))) if lifetime else None,
             "filter_status": "overdue" if remain <= 0 else "change_soon" if remain <= 30 else "ok",
             "filter_source": "unit",
             "operating_hours": self._u32(REG_WORK_TIME),
@@ -439,15 +439,25 @@ class Mk2Unit:
             if manual is not None:
                 data["manual_bypass"] = manual
         if info.has_humidity or info.components == 0:
-            data["relative_humidity"] = self._u32(REG_HUMIDITY)
-        if info.has_air_quality or info.components == 0:
-            quality = self._u32(REG_AIR_QUALITY)
-            data["air_quality_raw"] = quality
             try:
-                middle, high = self._u32(REG_AIR_QUALITY_MIDDLE), self._u32(REG_AIR_QUALITY_HIGH)
+                data["relative_humidity"] = self._u32(REG_HUMIDITY)
             except ModbusError:
-                middle, high = 1000, 1400
-            data["air_quality_index"] = "good" if quality < middle else "moderate" if quality < high else "poor"
+                if info.has_humidity:
+                    raise
+        if info.has_air_quality or info.components == 0:
+            try:
+                quality = self._u32(REG_AIR_QUALITY)
+            except ModbusError:
+                if info.has_air_quality:
+                    raise
+                quality = None
+            if quality is not None:
+                data["air_quality_raw"] = quality
+                try:
+                    middle, high = self._u32(REG_AIR_QUALITY_MIDDLE), self._u32(REG_AIR_QUALITY_HIGH)
+                except ModbusError:
+                    middle, high = 1000, 1400
+                data["air_quality_index"] = "good" if quality < middle else "moderate" if quality < high else "poor"
         return data
 
     def _read_manual_bypass(self) -> bool | None:

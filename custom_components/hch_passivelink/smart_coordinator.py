@@ -263,6 +263,8 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
     @callback
     def async_handle_controller_update(self, state: dict[str, object]) -> None:
         self.controller_state = dict(state)
+        if self.data and hasattr(self, "_update_derived_temperatures"):
+            self._update_derived_temperatures(self.data)
         self._sync_alarm_notifications(state.get("diagnostics_alarms"))
         # Controller entities use the same coordinator listener mechanism as
         # PassiveLink entities, but controller state remains separately namespaced.
@@ -403,8 +405,8 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
     def active_room_sources(self) -> list[dict[str, object]]:
         """The rooms set up on the Pi, or the old options-flow rooms until the Pi has some."""
         pi_rooms = getattr(self, "pi_rooms", None)
-        if pi_rooms:
-            return sources_from_setup(pi_rooms)
+        if getattr(self, "_pi_migrated", False) or pi_rooms:
+            return sources_from_setup(pi_rooms or [])
         return list(self.room_sources)
 
     @callback
@@ -464,29 +466,45 @@ class SmartPassiveLinkCoordinator(PassiveLinkCoordinator):
         self._apply_room_setup(view)
 
     async def _async_room_cycle(self, *, catalog: bool = False) -> None:
-        if catalog:
-            await self.async_send_catalog()
-        else:
-            await self.async_refresh_room_setup()
-        await self.async_send_room_inputs()
+        if getattr(self, "_room_cycle_in_progress", False):
+            return
+        self._room_cycle_in_progress = True
+        try:
+            try:
+                async with asyncio.timeout(15 if catalog else 8):
+                    if catalog:
+                        await self.async_send_catalog()
+                    else:
+                        await self.async_refresh_room_setup()
+            except TimeoutError:
+                _LOGGER.debug("Pi room setup check timed out; renewing room lease immediately")
+            await self.async_send_room_inputs()
+        finally:
+            self._room_cycle_in_progress = False
 
     async def async_send_room_inputs(self) -> None:
         if self.controller_client is None or not self.rooms_enabled:
             return
         if not self.active_room_sources():
             return
-        try:
-            await self.controller_client.async_send_rooms(
-                self._room_payload(), self.smart_input_valid_for
-            )
-        except asyncio.CancelledError:
-            raise
-        except Exception as error:  # noqa: BLE001 - fire-and-forget push, never fatal
-            # Covers OSError/ConnectionError/TimeoutError plus aiohttp's own
-            # exception hierarchy (e.g. ServerDisconnectedError), which does
-            # not subclass the builtins above and previously escaped this
-            # background task and failed config entry unload/reload.
-            _LOGGER.debug("Unable to push room data to Pi controller: %s", error)
+        payload = self._room_payload()
+        for attempt in range(2):
+            try:
+                await self.controller_client.async_send_rooms(
+                    payload, self.smart_input_valid_for
+                )
+                return
+            except asyncio.CancelledError:
+                raise
+            except Exception as error:  # noqa: BLE001 - fire-and-forget push, never fatal
+                if attempt == 0:
+                    await asyncio.sleep(3)
+                    continue
+                # Covers OSError/ConnectionError/TimeoutError plus aiohttp's own
+                # exception hierarchy (e.g. ServerDisconnectedError), which does
+                # not subclass the builtins above and previously escaped this
+                # background task and failed config entry unload/reload.
+                _LOGGER.debug("Unable to push room data to Pi controller: %s", error)
 
     async def async_set_fireplace_signal(self, value: bool) -> None:
         if self.controller_client is None:

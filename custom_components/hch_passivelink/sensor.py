@@ -457,7 +457,7 @@ class PassiveLinkSensor(PassiveLinkEntity, SensorEntity, RestoreEntity):
 
     @property
     def available(self) -> bool:
-        return super().available or self._restored_value is not None
+        return super().available or (self.coordinator.available and self._restored_value is not None)
 
     @property
     def extra_state_attributes(self) -> dict[str, object] | None:
@@ -467,6 +467,8 @@ class PassiveLinkSensor(PassiveLinkEntity, SensorEntity, RestoreEntity):
 
     @property
     def native_value(self):
+        if self.key in self.coordinator.data and self.coordinator.data.get(self.key) is not None:
+            self._restored_value = None
         value = self.coordinator.data.get(self.key, self._restored_value)
         if self.key in {"afterheat_room_setpoint", "afterheat_extract_setpoint"}:
             normalized = _normalize_optional_setpoint(value)
