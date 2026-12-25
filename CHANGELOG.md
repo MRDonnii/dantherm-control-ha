@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.9.0-beta.42
+- Nyt integrations-ikon og logo med varmegenvinding (hus med krydsende kold og varm luftstrøm), så Home Assistant og Dantherm Control WebUI (`1.14.0-beta.56`) har samme udseende.
+
 ## 0.9.0-beta.41
 - Ny valgfri sensor under *Controller → Sensorer*: **Cirkulationspumpen til varmen**. Vælg en entitet, der viser, om pumpen kører (til/fra, eller pumpens omdrejninger eller flow). Pi'en lader så eftervarmens ventil hvile, mens pumpen er stoppet, i stedet for at regulere uden varmt vand. Kræver Dantherm Control 1.14.0-beta.54 eller nyere med Shelly-styret ventil. Vælges ingen sensor, ændres intet.
 
